@@ -35,7 +35,7 @@ async function load() {
 }
 async function refresh() { await load(); render(); }
 const nick = a => a === 'anon' ? 'Anonym' : (S.st?.members[a]?.nick || 'Jemand');
-const mapUrl = m => { const t = String(m).trim(); return /^https?:///i.test(t) ? t : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t); };
+const mapUrl = m => { const t = String(m).trim(); return /^https?:[/][/]/i.test(t) ? t : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t); };
 const events = () => Object.values(S.st?.events || {}).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created);
 const upcoming = () => events().filter(e => e.date >= ymd(today()));
 const isMine = e => !!S.secrets[e.eid]?.own || (e.owner === S.me && e.owner !== 'anon');
