@@ -1,4 +1,4 @@
-// SQS – Sidequest-Sonntag. Oberfläche. Daten liegen auf dem Handy (IndexedDB), Sync optional über einen eigenen Server.
+// Kommst du mit. Oberfläche. Daten liegen auf dem Handy (IndexedDB), Sync optional über einen eigenen Server.
 (() => {
 'use strict';
 const { idb, addOp, syncGroup, b64u, rnd, newId } = SQ;
@@ -42,7 +42,7 @@ const titleOf = e => e.secret ? (S.secrets[e.eid]?.title ? S.secrets[e.eid].titl
 
 // ---------- Rendern ----------
 function render() {
-  $('#gname').textContent = S.st?.name || 'Sidequest-Sonntag';
+  $('#gname').textContent = S.st?.name || 'Sonntag mit deinen Leuten';
   $('#tabs').hidden = !S.g;
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === S.tab));
   if (!S.g) { $('#main').innerHTML = viewWelcome(); return; }
@@ -74,7 +74,7 @@ function sheet(dateStr) {
 function viewStart() {
   const up = upcoming(), next = up[0], st = S.st;
   let html = '';
-  if (next && daysUntil(next.date) <= 2 && !st.rsvp[next.eid + '|' + S.me]) html += `<div class="banner">${countdown(next.date)} ist Sidequest-Sonntag. Sag kurz Bescheid, ob du dabei bist.</div>`;
+  if (next && daysUntil(next.date) <= 2 && !st.rsvp[next.eid + '|' + S.me]) html += `<div class="banner">${countdown(next.date)} ist Sonntag. Sag kurz Bescheid, ob du dabei bist.</div>`;
   if (next) {
     html += `<div class="card hero-card"><div class="next">${sheet(next.date)}<div class="info"><span class="cd">${countdown(next.date)}</span><h2 class="disp">${esc(titleOf(next))}</h2>${next.secret ? '<div class="tag">Geheimer Sidequest</div>' : ''}<div class="by">${next.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(next.owner))}</div></div></div>${questBody(next, true)}</div>`;
   } else {
@@ -174,11 +174,11 @@ function viewGroup() {
     : `<p>Damit andere mitplanen können, braucht die Gruppe einen Sync-Server. Bis dahin liegt alles nur auf diesem Handy. Einzelne Sidequests kannst du trotzdem über „Teilen“ per WhatsApp oder Signal verschicken.</p>`}
   </div></section>
   <section class="sec"><h3>Sync-Server <small>${g.server ? 'verbunden' : 'nicht verbunden'}</small></h3><form class="card" id="srvF">
-    <label for="srvIn">Adresse</label><input id="srvIn" type="url" inputmode="url" placeholder="https://sqs.deine-domain.de" value="${esc(g.server || '')}">
+    <label for="srvIn">Adresse</label><input id="srvIn" type="url" inputmode="url" placeholder="https://sync.deine-domain.de" value="${esc(g.server || '')}">
     <div class="acts"><button type="submit">${g.server ? 'Server ändern' : 'Verbinden'}</button></div>
     <p class="note">Der Server speichert nur verschlüsselte Daten. Namen, Nachrichten und Pläne kann er nicht lesen.</p></form></section>
   <section class="sec"><h3>Mitteilungen</h3><div class="card">
-    ${pushOk ? `<button class="sky" id="pushBtn">${Notification.permission === 'granted' ? 'Mitteilungen sind an' : 'Mitteilungen aktivieren'}</button>` : '<p class="by">Dieses Gerät kann keine Mitteilungen. Auf dem iPhone geht das erst, wenn SQS über „Teilen → Zum Home-Bildschirm“ installiert ist.</p>'}
+    ${pushOk ? `<button class="sky" id="pushBtn">${Notification.permission === 'granted' ? 'Mitteilungen sind an' : 'Mitteilungen aktivieren'}</button>` : '<p class="by">Dieses Gerät kann keine Mitteilungen. Auf dem iPhone geht das erst, wenn die App über „Teilen → Zum Home-Bildschirm“ installiert ist.</p>'}
     <p class="note">Du bekommst Bescheid bei neuen Nachrichten, Ansagen und neuen Sidequests, und am Samstagabend eine Erinnerung. Ohne Sync-Server gibt es nur Erinnerungen beim Öffnen der App.</p></div></section>
   <section class="sec"><h3>Ich</h3><form class="card" id="nickF"><label for="nickIn">Spitzname</label><input id="nickIn" value="${esc(st.members[S.me]?.nick || '')}" maxlength="30"><div class="acts"><button type="submit">Speichern</button></div></form></section>
   <section class="sec"><h3>Gruppen</h3><div class="card">
@@ -189,10 +189,10 @@ function viewGroup() {
 }
 
 function viewWelcome() {
-  return `<div class="center"><h1 class="disp hero">Sidequest-Sonntag</h1><p>Plant entspannte Sonntage mit euren Leuten: Kalender, Sidequests mit allen Infos, Überraschungen und Chat. Alles bleibt verschlüsselt und auf euren Handys.</p>
+  return `<div class="center"><h1 class="disp hero">Kommst du mit?</h1><p>Plant entspannte Sonntage mit euren Leuten: Kalender, Sidequests mit allen Infos, Überraschungen und Chat. Alles bleibt verschlüsselt und auf euren Handys.</p>
   <form class="card mt" id="newG"><h3>Neue Gruppe gründen</h3><label for="newGName">Name der Gruppe</label><input id="newGName" placeholder="Die Sonntagsjungs" maxlength="40" required>
   <label for="nickStart">Dein Spitzname</label><input id="nickStart" maxlength="30" required><div class="acts"><button class="pri" type="submit">Los geht's</button></div></form>
-  <form class="card mt" id="joinPaste"><h3>Eingeladen worden?</h3><p class="by">Öffne den Link oder füge ihn hier ein. Auf dem iPhone: erst SQS zum Home-Bildschirm hinzufügen, dann den Link hier einfügen.</p>
+  <form class="card mt" id="joinPaste"><h3>Eingeladen worden?</h3><p class="by">Öffne den Link oder füge ihn hier ein. Auf dem iPhone: erst die App zum Home-Bildschirm hinzufügen, dann den Link hier einfügen.</p>
   <label for="joinIn">Einladungslink</label><input id="joinIn" placeholder="https://…#j=…" autocomplete="off"><label for="joinNick">Dein Spitzname</label><input id="joinNick" maxlength="30"><div class="acts"><button type="submit">Beitreten</button></div></form></div>`;
 }
 
@@ -233,7 +233,7 @@ async function saveForm() {
 }
 
 function shareText(e) {
-  const lines = ['SQS – Sidequest-Sonntag, ' + dayLabel(e.date), titleOf(e) + (e.secret ? '' : ''),
+  const lines = ['Kommst du mit – ' + dayLabel(e.date), titleOf(e) + (e.secret ? '' : ''),
     e.time && 'Treffen: ' + e.time + ' Uhr' + (e.meet ? ', ' + e.meet : ''), e.cost && 'Kosten: ' + e.cost, e.duration && 'Dauer: ' + e.duration,
     e.distance && 'Entfernung: ' + e.distance, e.clothing && 'Kleidung: ' + e.clothing, e.items && 'Mitbringen: ' + e.items];
   if (e.secret) lines[1] = 'Überraschung!';
@@ -256,9 +256,9 @@ document.addEventListener('click', async ev => {
   if (d.del) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await idb.del('secrets', d.del); await op({ t: 'event-del', eid: d.del }); toast('Gelöscht'); return; }
   if (d.reveal) { const s = S.secrets[d.reveal]; if (!s) return; if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Jetzt für alle lüften?'; return; } await op({ t: 'reveal', eid: d.reveal, title: s.title, notes: s.notes || '' }); return; }
   if (d.rsvp) { await op({ t: 'rsvp', eid: d.e, s: d.rsvp }); return; }
-  if (d.share) { const e = S.st.events[d.share]; shareOrCopy(shareText(e), 'Sidequest-Sonntag'); return; }
+  if (d.share) { const e = S.st.events[d.share]; shareOrCopy(shareText(e), 'Kommst du mit'); return; }
   if (d.go) { await idb.put('kv', d.go, 'last'); S.tab = 'start'; await refresh(); sync(); return; }
-  if (b.id === 'shareInv') { shareOrCopy('Komm in unsere SQS-Gruppe „' + S.st.name + '“: ' + inviteLink(), 'SQS-Einladung'); return; }
+  if (b.id === 'shareInv') { shareOrCopy('Kommst du mit? Unsere Gruppe „' + S.st.name + '“: ' + inviteLink(), 'Einladung'); return; }
   if (b.id === 'pushBtn') { enablePush(); return; }
   if (b.id === 'leaveG') { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich alles dieser Gruppe von diesem Handy löschen?'; return; } await SQ.idb.clearGroup(S.g.gid); await idb.del('kv', 'last'); S.tab = 'start'; await refresh(); return; }
 });
@@ -322,7 +322,7 @@ async function remind() {
   const next = upcoming()[0]; if (!next || daysUntil(next.date) > 1) return;
   const key = 'reminded_' + next.eid + '_' + daysUntil(next.date); if (await idb.get('kv', key)) return;
   await idb.put('kv', 1, key);
-  if ('Notification' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker?.ready; reg?.showNotification('SQS: ' + countdown(next.date) + ' ist Sidequest-Sonntag', { body: titleOf(next) + (next.clothing ? ' · Kleidung: ' + next.clothing : ''), icon: 'icons/icon-192.png', tag: 'remind' }); }
+  if ('Notification' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker?.ready; reg?.showNotification('Kommst du mit: ' + countdown(next.date) + ' ist Sonntag', { body: titleOf(next) + (next.clothing ? ' · Kleidung: ' + next.clothing : ''), icon: 'icons/icon-192.png', tag: 'remind' }); }
 }
 
 window.addEventListener('online', () => { sync(); stream(); });
@@ -336,7 +336,7 @@ setInterval(() => { if (!document.hidden) sync(); }, 60000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   await ensureMe();
-  // Ist die App selbst auf einem SQS-Server installiert? Dann ist das der Standard-Server.
+  // Ist die App selbst auf einem Sync-Server installiert? Dann ist das der Standard-Server.
   if (!(await idb.get('kv', 'defaultServer'))) { try { const r = await fetch('api/ping', { cache: 'no-store' }); if (r.ok && (await r.json()).sqs === 1) await idb.put('kv', new URL('.', location.href).href.replace(/\/+$/, ''), 'defaultServer'); } catch (e) {} }
   const inv = parseInvite(location.hash);
   if (inv) history.replaceState(null, '', location.pathname); // Schlüssel sofort aus der Adresszeile entfernen
@@ -347,5 +347,5 @@ setInterval(() => { if (!document.hidden) sync(); }, 60000);
     $('#joinNick').focus(); toast('Du wurdest eingeladen. Spitzname eingeben und beitreten.');
   } else render();
   setNet(); sync(); stream(); remind();
-})().catch(e => { $('#main').innerHTML = '<p class="empty">SQS kann auf diesem Gerät keine Daten speichern (privater Modus oder blockierter Speicher). Bitte im normalen Browser öffnen.</p>'; });
+})().catch(e => { $('#main').innerHTML = '<p class="empty">Die App kann auf diesem Gerät keine Daten speichern (privater Modus oder blockierter Speicher). Bitte im normalen Browser öffnen.</p>'; });
 })();
