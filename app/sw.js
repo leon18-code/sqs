@@ -2,8 +2,8 @@
 // Ein Push vom Server enthält keinen Inhalt. Das Handy holt sich die neuen, verschlüsselten Daten selbst
 // und baut die Mitteilung lokal: der Push-Dienst von Apple/Google erfährt so nie, worum es geht.
 importScripts('core.js');
-const CACHE = 'sqs-v2';
-const SHELL = ['./', 'index.html', 'styles.css', 'core.js', 'app.js', 'manifest.webmanifest', 'fonts/anton.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'sqs-v3';
+const SHELL = ['./', 'index.html', 'styles.css', 'core.js', 'app.js', 'qr.js', 'manifest.webmanifest', 'fonts/anton.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
