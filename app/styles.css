@@ -126,3 +126,5 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 .splash span{font-size:36px}
 @keyframes splashfade{0%{opacity:0}18%{opacity:1}72%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.splash{animation-duration:.01s}}
+
+.qrbox{margin-top:12px;text-align:center}.qrbox svg{width:min(280px,80vw);height:auto;border-radius:8px}
