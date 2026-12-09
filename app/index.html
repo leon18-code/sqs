@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SQS</title>
+<meta name="claude:search" content="SQS, kurz für Sidequest-Sonntag, ist eine Handy-App zum Planen entspannter Sonntage mit Freunden. Man gründet eine Gruppe, wählt im Kalender einen roten Sonntag und trägt Sidequests mit Kosten, Dauer, Entfernung, Kleidung und Mitbringliste ein, auf Wunsch als geheime Überraschung, dazu Chat und Ankündigungen. Runde, weiche Karten im Abreißkalender-Look in Rot und Papierweiß.">
+<meta name="description" content="SQS – Sidequest-Sonntag: entspannte Sonntage mit deinen Leuten planen.">
+<meta name="theme-color" content="#e2301f">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SQS">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo disp">SQS</span><span class="gname" id="gname">Sidequest-Sonntag</span></div>
+  <span class="net" id="net" title="Verbindung"></span>
+</header>
+<main id="main"><p class="empty">Lädt …</p></main>
+<nav class="tabs" id="tabs" hidden>
+  <button data-t="start" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Start<span class="badge" id="bStart" hidden></span></button>
+  <button data-t="kal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>Kalender</button>
+  <button data-t="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<span class="badge" id="bChat" hidden></span></button>
+  <button data-t="gruppe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 15c3 0 6 1 6 5"/></svg>Gruppe</button>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

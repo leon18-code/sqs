@@ -1,0 +1,10 @@
+{
+  "name": "sqs-server",
+  "version": "1.0.0",
+  "description": "SQS – Sidequest-Sonntag: selbst gehosteter Sync-Server (speichert nur verschlüsselte Daten)",
+  "main": "server.js",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" }
+}

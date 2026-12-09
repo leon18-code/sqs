@@ -1,0 +1,19 @@
+# Startet SQS mit automatischem HTTPS (Let's Encrypt) über Caddy.
+# Vorher in Caddyfile deine Domain eintragen.
+services:
+  sqs:
+    build: .
+    restart: unless-stopped
+    environment:
+      - PUSH_CONTACT=mailto:du@example.org
+    volumes:
+      - ./data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+volumes:
+  caddy_data:
