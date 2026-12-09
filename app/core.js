@@ -127,7 +127,7 @@
     server = String(server).trim().replace(/\/+$/, '');
     if (!/^https:\/\/[^\s/]+/.test(server) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(server)) throw new Error('Adresse muss mit https:// beginnen');
     const r = await fetch(server + '/api/ping', { cache: 'no-store' }); const j = await r.json();
-    if (!j || j.sqs !== 1) throw new Error('Das ist kein SQS-Server');
+    if (!j || j.sqs !== 1) throw new Error('Das ist kein passender Server');
     const g = await idb.get('groups', gid); g.server = server; g.pendingCreate = true; g.lastSeq = 0;
     await idb.put('groups', g);
     const mine = await idb.byGroup('ops', gid);
