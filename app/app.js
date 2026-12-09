@@ -170,7 +170,7 @@ function viewGroup() {
   return `<section class="card"><h3>${esc(st.name)}</h3><p class="by">${ids.length} ${ids.length === 1 ? 'Person' : 'Leute'} dabei</p>
     <div class="mem">${ids.map(id => `<span>${esc(nick(id))}${id === S.me ? ' (du)' : ''}</span>`).join('')}</div></section>
   <section class="sec"><h3>Leute einladen</h3><div class="card">
-    ${g.server ? `<div class="link"><input id="inv" readonly value="${esc(inviteLink())}" aria-label="Einladungslink"><button class="pri" id="shareInv">Teilen</button></div>
+    ${g.server ? `<div class="link"><input id="inv" readonly value="${esc(inviteLink())}" aria-label="Einladungslink"><button class="pri" id="shareInv">Teilen</button><button id="qrInv">QR-Code</button></div><div id="qrBox" class="qrbox" hidden></div>
     <p class="note">Wer den Link öffnet, ist in der Gruppe. Der Link ist gleichzeitig der Schlüssel zur Gruppe: nur an Leute schicken, die rein sollen.</p>`
     : `<p>Damit andere mitplanen können, braucht die Gruppe einen Sync-Server. Bis dahin liegt alles nur auf diesem Handy. Einzelne Sidequests kannst du trotzdem über „Teilen“ per WhatsApp oder Signal verschicken.</p>`}
   </div></section>
@@ -259,6 +259,7 @@ document.addEventListener('click', async ev => {
   if (d.rsvp) { await op({ t: 'rsvp', eid: d.e, s: d.rsvp }); return; }
   if (d.share) { const e = S.st.events[d.share]; shareOrCopy(shareText(e), 'Kommst du mit'); return; }
   if (d.go) { await idb.put('kv', d.go, 'last'); S.tab = 'start'; await refresh(); sync(); return; }
+  if (b.id === 'qrInv') { const box = document.getElementById('qrBox'); if (!box.hidden) { box.hidden = true; box.innerHTML = ''; b.textContent = 'QR-Code'; return; } try { box.innerHTML = window.qrSvg(inviteLink()) + '<p class="note">Die andere Person scannt den Code mit der Kamera. Er enthält den Gruppenschlüssel: nur auf deinem Bildschirm zeigen, nicht fotografieren lassen.</p>'; box.hidden = false; b.textContent = 'QR-Code verbergen'; } catch (e) { toast('Link zu lang für einen QR-Code'); } return; }
   if (b.id === 'shareInv') { shareOrCopy('Kommst du mit? Unsere Gruppe „' + S.st.name + '“: ' + inviteLink(), 'Einladung'); return; }
   if (b.id === 'pushBtn') { enablePush(); return; }
   if (b.id === 'leaveG') { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich alles dieser Gruppe von diesem Handy löschen?'; return; } await SQ.idb.clearGroup(S.g.gid); await idb.del('kv', 'last'); S.tab = 'start'; await refresh(); return; }
