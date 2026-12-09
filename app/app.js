@@ -35,6 +35,7 @@ async function load() {
 }
 async function refresh() { await load(); render(); }
 const nick = a => a === 'anon' ? 'Anonym' : (S.st?.members[a]?.nick || 'Jemand');
+const mapUrl = m => { const t = String(m).trim(); return /^https?:///i.test(t) ? t : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t); };
 const events = () => Object.values(S.st?.events || {}).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created);
 const upcoming = () => events().filter(e => e.date >= ymd(today()));
 const isMine = e => !!S.secrets[e.eid]?.own || (e.owner === S.me && e.owner !== 'anon');
@@ -101,7 +102,7 @@ function questBody(e, compact) {
   return `<div class="${compact ? '' : 'card q' + (e.secret ? ' secret' : '')}">
     ${compact ? '' : `${e.secret ? '<div class="tag">Geheimer Sidequest</div>' : ''}<h4>${esc(titleOf(e))}${e.secret && sec?.title ? ' <span class="by">(nur du siehst den Namen)</span>' : ''}</h4><div class="by">${e.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(e.owner))}</div>`}
     ${facts.length ? `<div class="facts">${facts.map(f => `<div class="fact"><b>${f[0]}</b><span>${esc(f[1])}</span></div>`).join('')}</div>` : ''}
-    ${e.meet ? `<p class="more"><b>Treffpunkt:</b> ${esc(e.meet)}</p>` : ''}
+    ${e.meet ? `<p class="more"><b>Treffpunkt:</b> ${esc(e.meet)} <a href="${esc(mapUrl(e.meet))}" target="_blank" rel="noopener noreferrer">📍 Karte öffnen</a></p>` : ''}
     ${e.clothing ? `<p class="more"><b>Kleidung:</b> ${esc(e.clothing)}</p>` : ''}
     ${e.items ? `<p class="more"><b>Mitbringen:</b> ${esc(e.items)}</p>` : ''}
     ${!e.secret && e.notes ? `<p class="more">${esc(e.notes)}</p>` : ''}
@@ -144,7 +145,7 @@ function viewForm() {
       <div><label for="f_distance">Entfernung</label><input id="f_distance" value="${v('distance')}" placeholder="20 min / 15 km" maxlength="30"></div>
       <div><label for="f_time">Treffen um</label><input id="f_time" type="time" value="${v('time')}"></div>
     </div>
-    <label for="f_meet">Treffpunkt</label><input id="f_meet" value="${v('meet')}" placeholder="Bahnhof, Gleis 3" maxlength="100">
+    <label for="f_meet">Treffpunkt</label><input id="f_meet" value="${v('meet')}" placeholder="Bahnhof, Gleis 3 oder Maps-Link" maxlength="100">
     <label for="f_clothing">Kleidung</label><input id="f_clothing" value="${v('clothing')}" placeholder="Sportsachen, wetterfest" maxlength="120">
     <label for="f_items">Mitbringen</label><input id="f_items" value="${v('items')}" placeholder="Handtuch, Wasser, Bargeld" maxlength="160">
     <label for="f_notes">Notizen <span class="by">(bei geheimen Sidequests nur für dich)</span></label><textarea id="f_notes" maxlength="1000">${v('notes')}</textarea>
