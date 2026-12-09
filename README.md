@@ -1,4 +1,4 @@
-# SQS – Sidequest-Sonntag
+# Kommst du mit
 
 Eine App, um entspannte Sonntage mit deinen Leuten zu planen: Kalender mit roten Sonntagen, Sidequests mit Kosten, Dauer, Entfernung, Kleidung und Mitbringliste, geheime Überraschungen, Zusagen, Gruppenchat, Ankündigungen und Mitteilungen.
 
