@@ -169,6 +169,7 @@ function viewGroup() {
   const pushOk = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   return `<section class="card"><h3>${esc(st.name)}</h3><p class="by">${ids.length} ${ids.length === 1 ? 'Person' : 'Leute'} dabei</p>
     <div class="mem">${ids.map(id => `<span>${esc(nick(id))}${id === S.me ? ' (du)' : ''}</span>`).join('')}</div></section>
+  <section class="sec"><h3>App aufs Handy holen</h3><div class="card"><p class="note">Die App ist eine Web-App: nichts herunterladen oder aus dem App-Store installieren. Einfach die Adresse im Browser öffnen und zum Startbildschirm hinzufügen, dann läuft sie wie eine normale App.</p><p><b>iPhone (Safari):</b> Teilen-Symbol (Quadrat mit Pfeil) antippen, dann „Zum Home-Bildschirm“ und „Hinzufügen“. Nur Safari kann das.</p><p><b>Android (Chrome):</b> Menü mit den drei Punkten oben rechts öffnen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p><p class="note">Tipp: Die Einladung schickst du mit dem Link oder dem QR-Code weiter. Wer sie öffnet, kann gleich beitreten.</p></div></section>
   <section class="sec"><h3>Leute einladen</h3><div class="card">
     ${g.server ? `<div class="link"><input id="inv" readonly value="${esc(inviteLink())}" aria-label="Einladungslink"><button class="pri" id="shareInv">Teilen</button><button id="qrInv">QR-Code</button></div><div id="qrBox" class="qrbox" hidden></div>
     <p class="note">Wer den Link öffnet, ist in der Gruppe. Der Link ist gleichzeitig der Schlüssel zur Gruppe: nur an Leute schicken, die rein sollen.</p>`
