@@ -4,10 +4,21 @@ services:
   sqs:
     build: .
     restart: unless-stopped
+    mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       - PUSH_CONTACT=mailto:du@example.org
+      # Betreiber-Ansicht unter /admin: hier steht nur der Fingerabdruck (SHA-256) des Zugangsschlüssels, der Schlüssel selbst nicht.
+      - ADMIN_TOKEN_SHA256=4c217879fda5853f64e15c4a22892e4cb5b2692b8cae613a50677ef0e5a8018f
+      - MAX_GROUPS=1000
+      # Gruppen anlegen darf nur, wer den Einrichtungscode kennt (hier nur sein Fingerabdruck). Mitmachen per Einladung geht ohne Code.
+      - CREATE_CODE_SHA256=11444ef9be66cd4ded97186c4a1009934021286dbc6176b6894816230be0d944
+      # Browser-Zugriff nur von diesen App-Adressen
+      - ALLOWED_ORIGINS=https://leon18-code.github.io,https://sqs-675yfjs.duckdns.org
+      - MAX_NEW_GROUPS_PER_DAY=200
     volumes:
-      - ./data:/data
+      - sqs_data:/data
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -16,4 +27,5 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
 volumes:
+  sqs_data:
   caddy_data:
