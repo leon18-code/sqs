@@ -192,3 +192,4 @@ button.sm{min-height:32px;padding:4px 12px;font-size:13px}
 .moref{margin-top:10px}.moref summary{cursor:pointer;font-weight:600;padding:8px 0}
 .hero-card .acts .yes,.hero-card .acts .no{min-height:48px;font-size:1.05rem;flex:1}
 button.big{min-height:52px;font-size:1.1rem;flex:1}
+.m{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rx:empty{display:none}
