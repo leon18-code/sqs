@@ -71,15 +71,20 @@
   }
 
   // ---------- Server ----------
+  // Grobe Region (Zeitzone des Geräts, z. B. Europe/Berlin) für die anonyme Nutzungsstatistik des Betreibers. Keine IP, kein Name.
+  const tz = () => { try { const t = Intl.DateTimeFormat().resolvedOptions().timeZone; return /^[A-Za-z0-9_\/+-]{1,40}$/.test(t || '') ? t : ''; } catch (e) { return ''; } };
   async function api(g, path, opts = {}) {
     const { auth } = await keys(g.key);
-    const r = await fetch(g.server + '/api/groups/' + g.gid + path, { ...opts, headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json', ...(opts.headers || {}) }, cache: 'no-store' });
+    const r = await fetch(g.server + '/api/groups/' + g.gid + path, { ...opts, headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json', ...(tz() ? { 'X-Tz': tz() } : {}), ...(opts.headers || {}) }, cache: 'no-store' });
     if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
     return r.json();
   }
   async function createRemote(g) {
     const { auth } = await keys(g.key);
-    const r = await fetch(g.server + '/api/groups/' + g.gid, { method: 'PUT', headers: { Authorization: 'Bearer ' + auth } });
+    const code = (await idb.get('kv', 'createCode')) || '';
+    const r = await fetch(g.server + '/api/groups/' + g.gid, { method: 'PUT', headers: { Authorization: 'Bearer ' + auth, ...(code ? { 'X-Create-Code': code } : {}) } });
+    if (r.status === 403) { const e = new Error('Einrichtungscode fehlt oder ist falsch'); e.status = 403; throw e; }
+    if (r.status === 503) { const e = new Error('Der Server nimmt gerade keine neuen Gruppen an'); e.status = 503; throw e; }
     if (!r.ok && r.status !== 409) throw new Error('HTTP ' + r.status);
   }
 
@@ -143,7 +148,7 @@
   // ---------- Zustand aus allen Aktionen berechnen ----------
   function fold(records) {
     const ops = records.map(r => r.op).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
-    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [] };
+    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [], polls: {}, votes: {}, rides: {}, exps: [], react: {} };
     for (const o of ops) {
       if (o.t === 'group') st.name = String(o.name || '').slice(0, 60);
       else if (o.t === 'member') { const isNew = !st.members[o.a]; st.members[o.a] = { nick: String(o.nick || '').slice(0, 30), since: st.members[o.a]?.since || o.ts }; if (isNew) st.news.push({ ts: o.ts, a: o.a, kind: 'join', text: (o.nick || 'Jemand') + ' ist der Gruppe beigetreten' }); }
@@ -151,6 +156,13 @@
       else if (o.t === 'event-del') { delete st.events[o.eid]; }
       else if (o.t === 'reveal') { const e = st.events[o.eid]; if (e) { e.secret = false; e.title = o.title; e.notes = o.notes || ''; st.news.push({ ts: o.ts, a: o.a, kind: 'reveal', eid: o.eid, date: e.date, title: o.title }); } }
       else if (o.t === 'rsvp') { st.rsvp[o.eid + '|' + o.a] = { eid: o.eid, a: o.a, s: o.s }; }
+      else if (o.t === 'poll') { const opts = (Array.isArray(o.opts) ? o.opts : []).slice(0, 6).map(x => String(x).slice(0, 60)); if (o.pid && opts.length >= 2 && !st.polls[o.pid]) st.polls[o.pid] = { pid: String(o.pid), date: String(o.date || ''), q: String(o.q || '').slice(0, 100), opts, owner: o.a, ts: o.ts }; }
+      else if (o.t === 'poll-del') { const p = st.polls[o.pid]; if (p && p.owner === o.a) { delete st.polls[o.pid]; for (const k in st.votes) if (st.votes[k].pid === o.pid) delete st.votes[k]; } }
+      else if (o.t === 'vote') { const p = st.polls[o.pid], i = Number(o.i), k = o.pid + '|' + o.a; if (p) { if (i >= 0 && i < p.opts.length) st.votes[k] = { pid: o.pid, a: o.a, i }; else delete st.votes[k]; } }
+      else if (o.t === 'ride') { const k = o.eid + '|' + o.a; if (o.kind === 'offer' || o.kind === 'need') st.rides[k] = { eid: o.eid, a: o.a, kind: o.kind, seats: Math.min(8, Math.max(1, Number(o.seats) || 1)) }; else delete st.rides[k]; }
+      else if (o.t === 'exp') { const c = Math.round(Number(o.cents)); if (o.eid && c >= 1 && c <= 1e7) st.exps.push({ id: o.id, eid: o.eid, a: o.a, what: String(o.what || '').slice(0, 60), cents: c }); }
+      else if (o.t === 'exp-del') { st.exps = st.exps.filter(x => !(x.id === o.xid && x.a === o.a)); }
+      else if (o.t === 'react') { const r = st.react[o.mid] || (st.react[o.mid] = {}); if (o.e === '👍' || o.e === '❤️' || o.e === '😂') r[o.a] = o.e; else delete r[o.a]; }
       else if (o.t === 'msg') { const m = { ts: o.ts, a: o.a, kind: o.kind === 'ann' ? 'ann' : 'chat', text: String(o.text || '').slice(0, 4000), id: o.id }; st.msgs.push(m); if (m.kind === 'ann') st.news.push({ ts: o.ts, a: o.a, kind: 'ann', text: m.text }); }
     }
     return st;
