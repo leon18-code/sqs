@@ -17,10 +17,11 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-10';
+const VER = '2026-12-11';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-10', items: [
+const NEWS = [{ v: '2026-12-11', items: [
+  'Gruppe verwalten: Der Gründer kann Leute entfernen, jeder kann selbst austreten.'] }, { v: '2026-12-10', items: [
   'Abstimmungen im Kalender: Frage stellen, alle stimmen ab.',
   'Mitfahren: eintragen, wer fährt (mit freien Plätzen) und wer eine Mitfahrt sucht.',
   'Kosten teilen: Ausgaben eintragen, die App rechnet aus, wer wem wie viel gibt.',
@@ -209,7 +210,10 @@ function viewGroup() {
   const st = S.st, ids = Object.keys(st.members), g = S.g;
   const pushOk = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   return `<section class="card"><h3>${esc(st.name)}</h3><p class="by">${ids.length} ${ids.length === 1 ? 'Person' : 'Leute'} dabei</p>
-    <div class="mem">${ids.map(id => `<span>${esc(nick(id))}${id === S.me ? ' (du)' : ''}</span>`).join('')}</div></section>
+    <div class="mem">${ids.map(id => `<span>${esc(nick(id))}${id === S.me ? ' (du)' : id === st.owner ? ' (Gründer)' : ''}${S.me === st.owner && id !== S.me ? ` <button class="x" data-kick="${esc(id)}" aria-label="${esc(nick(id))} entfernen">Entfernen</button>` : ''}</span>`).join('')}</div>
+    ${st.gone[S.me] ? '<p class="note"><b>Du bist nicht mehr in dieser Gruppe.</b> Deine Einträge werden nicht mehr angezeigt.</p>' : ''}
+    <p class="note">${S.me === st.owner ? 'Du bist der Gründer und kannst Leute entfernen. Wichtig: Wer den Einladungslink kennt, kennt auch den Gruppenschlüssel und kann weiter mitlesen. Entfernen blendet die Person nur in der Gruppe aus. Wenn der Link in falsche Hände geraten ist, lege besser eine neue Gruppe an.' : ''}</p>
+    ${S.me !== st.owner && !st.gone[S.me] ? '<div class="acts"><button class="ghost" id="leaveMem">Aus der Gruppe austreten</button></div>' : ''}</section>
   <section class="sec"><h3>App aufs Handy holen</h3><div class="card"><p class="note">Die App ist eine Web-App: nichts herunterladen oder aus dem App-Store installieren. Einfach die Adresse im Browser öffnen und zum Startbildschirm hinzufügen, dann läuft sie wie eine normale App.</p><p><b>iPhone (Safari):</b> Teilen-Symbol (Quadrat mit Pfeil) antippen, dann „Zum Home-Bildschirm“ und „Hinzufügen“. Nur Safari kann das.</p><p><b>Android (Chrome):</b> Menü mit den drei Punkten oben rechts öffnen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p><p class="note">Tipp: Die Einladung schickst du mit dem Link oder dem QR-Code weiter. Wer sie öffnet, kann gleich beitreten.</p></div></section>
   <section class="sec"><h3>Leute einladen</h3><div class="card">
     ${g.server ? `<div class="link"><input id="inv" readonly value="${esc(inviteLink())}" aria-label="Einladungslink"><button class="pri" id="shareInv">Teilen</button><button id="qrInv">QR-Code</button></div><div id="qrBox" class="qrbox" hidden></div>
@@ -414,6 +418,8 @@ document.addEventListener('click', async ev => {
   if (d.ride) { await op({ t: 'ride', eid: d.e, kind: d.ride, seats: Number(document.getElementById('seat_' + d.e)?.value) || 1 }); return; }
   if (d.xdel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich?'; return; } await op({ t: 'exp-del', xid: d.xdel }); return; }
   if (d.react) { const cur = S.st.react[d.m]?.[S.me]; await op({ t: 'react', mid: d.m, e: cur === d.react ? '' : d.react }); return; }
+  if (d.kick) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich?'; return; } await op({ t: 'kick', who: d.kick }); toast('Entfernt'); return; }
+  if (b.id === 'leaveMem') { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich austreten?'; return; } await op({ t: 'leave' }); toast('Du bist ausgetreten'); return; }
   if (d.ics) { const e = S.st.events[d.ics]; if (e) await saveFile('Sonntag-' + e.date + '.ics', 'text/calendar', icsFor(e)); return; }
   if (b.id === 'chkSrv') { await checkServer(); return; }
   if (b.id === 'bkMake') {
