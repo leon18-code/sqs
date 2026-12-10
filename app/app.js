@@ -9,6 +9,8 @@ const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MS = MON.map(m => m.slice(0, 3));
+const WDN = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const wdName = s => WDN[parse(s).getDay()];
 const fmtTime = t => { const d = new Date(t), now = new Date(); const hm = pad(d.getHours()) + ':' + pad(d.getMinutes()); return d.toDateString() === now.toDateString() ? hm : pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '. ' + hm; };
 const dayLabel = s => { const d = parse(s); return d.getDate() + '. ' + MON[d.getMonth()]; };
 function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -17,15 +19,17 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-11';
+const VER = '2026-12-12';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-11', items: [
+const NEWS = [{ v: '2026-12-12', items: [
+  'Jeden Tag wählbar: Im Kalender kannst du jetzt jeden Tag antippen, nicht nur Sonntage. Sonntage bleiben rot markiert und sind der Standard.',
+  'Im Kalender steht bei jedem Tag mit Termin gleich, was geplant ist.'] }, { v: '2026-12-11', items: [
   'Gruppe verwalten: Der Gründer kann Leute entfernen, jeder kann selbst austreten.'] }, { v: '2026-12-10', items: [
   'Abstimmungen im Kalender: Frage stellen, alle stimmen ab.',
   'Mitfahren: eintragen, wer fährt (mit freien Plätzen) und wer eine Mitfahrt sucht.',
   'Kosten teilen: Ausgaben eintragen, die App rechnet aus, wer wem wie viel gibt.',
-  '„In Kalender“: den Sonntag als Termin im Handy-Kalender speichern.',
+  '„In Kalender“: den Termin im Handy-Kalender speichern.',
   'Sicherung: verschlüsselte Datei fürs neue Handy (Gruppe-Reiter).',
   'Reaktionen im Chat: 👍 ❤️ 😂',
   'Rückblick auf der Startseite.',
@@ -102,19 +106,19 @@ async function seen(which) {
 
 function sheet(dateStr) {
   const d = parse(dateStr);
-  return `<div class="sheet"><div class="rings"><i></i><i></i><i></i></div><div class="wd">Sonntag</div><div class="big disp">${d.getDate()}</div><div class="mo">${MON[d.getMonth()]}</div></div>`;
+  return `<div class="sheet"><div class="rings"><i></i><i></i><i></i></div><div class="wd">${wdName(dateStr)}</div><div class="big disp">${d.getDate()}</div><div class="mo">${MON[d.getMonth()]}</div></div>`;
 }
 
 function viewStart() {
   const up = upcoming(), next = up[0], st = S.st;
   let html = '';
   if (S.needCode) html += `<div class="banner">Dein Sync-Server braucht einen Einrichtungscode, damit die Gruppe dort angelegt wird. Trage ihn unter Gruppe → Sync-Server ein.</div>`;
-  if (next && daysUntil(next.date) <= 2 && !st.rsvp[next.eid + '|' + S.me]) html += `<div class="banner">${countdown(next.date)} ist Sonntag. Sag kurz Bescheid, ob du dabei bist.</div>`;
+  if (next && daysUntil(next.date) <= 2 && !st.rsvp[next.eid + '|' + S.me]) html += `<div class="banner">${countdown(next.date)} ist ${wdName(next.date)}. Sag kurz Bescheid, ob du dabei bist.</div>`;
   if (next) {
     html += `<div class="card hero-card"><div class="next">${sheet(next.date)}<div class="info"><span class="cd">${countdown(next.date)}</span><h2 class="disp">${esc(titleOf(next))}</h2>${next.secret ? '<div class="tag">Geheimer Sidequest</div>' : ''}<div class="by">${next.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(next.owner))}</div></div></div>${questBody(next, true)}</div>`;
   } else {
     const ns = ymd(nextSunday(new Date()));
-    html += `<div class="card hero-card"><div class="next">${sheet(ns)}<div class="info"><span class="cd">${countdown(ns)}</span><h2 class="disp">Noch nichts geplant</h2><p class="by">Such dir einen Sonntag aus und trag den ersten Sidequest ein.</p><button class="pri mt" data-plan="${ns}">Sidequest planen</button></div></div></div>`;
+    html += `<div class="card hero-card"><div class="next">${sheet(ns)}<div class="info"><span class="cd">${countdown(ns)}</span><h2 class="disp">Noch nichts geplant</h2><p class="by">Such dir einen Tag aus (am liebsten einen Sonntag) und trag den ersten Sidequest ein.</p><button class="pri mt" data-plan="${ns}">Sidequest planen</button></div></div></div>`;
   }
   const later = up.slice(1, 5);
   if (later.length) html += `<section class="sec"><h3>Danach <small>${up.length - 1} geplant</small></h3>${later.map(e => `<button class="card row-btn" data-day="${e.date}"><span class="d">${parse(e.date).getDate()}<small>${MS[parse(e.date).getMonth()]}</small></span><span><b>${esc(titleOf(e))}</b><br><span class="by">${esc([e.cost, e.duration].filter(Boolean).join(' · ') || 'Details im Kalender')}</span></span></button>`).join('')}</section>`;
@@ -124,7 +128,7 @@ function viewStart() {
   if (past.length) {
     const yes = {}; Object.values(st.rsvp).forEach(r => { if (r.s === 'ja' && past.some(e => e.eid === r.eid)) yes[r.a] = (yes[r.a] || 0) + 1; });
     const top = Object.entries(yes).sort((a, b) => b[1] - a[1])[0];
-    html += `<section class="sec"><h3>Rückblick</h3><div class="card"><p><b>${past.length}</b> ${past.length === 1 ? 'Sonntag' : 'Sonntage'} mit Sidequest hinter euch.</p>${top ? `<p class="by">Meiste Zusagen: ${esc(nick(top[0]))} (${top[1]}×)</p>` : ''}<ul class="list">${past.slice(-3).reverse().map(e => `<li><span class="tx"><b>${esc(titleOf(e))}</b></span><span class="when">${esc(dayLabel(e.date))}</span></li>`).join('')}</ul></div></section>`;
+    html += `<section class="sec"><h3>Rückblick</h3><div class="card"><p><b>${past.length}</b> ${past.length === 1 ? 'Treffen' : 'Treffen'} mit Sidequest hinter euch.</p>${top ? `<p class="by">Meiste Zusagen: ${esc(nick(top[0]))} (${top[1]}×)</p>` : ''}<ul class="list">${past.slice(-3).reverse().map(e => `<li><span class="tx"><b>${esc(titleOf(e))}</b></span><span class="when">${esc(dayLabel(e.date))}</span></li>`).join('')}</ul></div></section>`;
   }
   return html;
 }
@@ -157,21 +161,22 @@ function questBody(e, compact) {
 function viewCal() {
   const y = S.month.getFullYear(), mo = S.month.getMonth(), t = ymd(today());
   const first = new Date(y, mo, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, mo + 1, 0).getDate();
-  const evDates = new Set(events().map(e => e.date));
+  const evDates = new Set(events().map(e => e.date)), evBy = {};
+  events().forEach(e => (evBy[e.date] = evBy[e.date] || []).push(e));
   let cells = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((h, i) => `<div class="h${i === 6 ? ' su' : ''}">${h}</div>`).join('');
   for (let i = 0; i < lead; i++) cells += '<div></div>';
   for (let d = 1; d <= n; d++) {
     const dt = new Date(y, mo, d), k = ymd(dt), su = dt.getDay() === 0;
-    const cls = ['dd', su && 'su', k === S.sel && 'sel', k === t && 'today', k < t && 'past'].filter(Boolean).join(' ');
-    cells += su ? `<button class="${cls}" data-day="${k}" aria-label="Sonntag, ${d}. ${MON[mo]}${evDates.has(k) ? ', etwas geplant' : ''}">${d}${evDates.has(k) ? '<span class="dot"></span>' : ''}</button>` : `<div class="${cls}">${d}</div>`;
+    const cls = ['dd', su && 'su', k === S.sel && 'sel', k === t && 'today', k < t && 'past', evBy[k] && 'ev'].filter(Boolean).join(' ');
+    cells += `<button class="${cls}" data-day="${k}" aria-label="${WDN[dt.getDay()]}, ${d}. ${MON[mo]}${evDates.has(k) ? ', etwas geplant' : ''}">${d}${evBy[k] ? `<span class="et">${esc(titleOf(evBy[k][0]))}${evBy[k].length > 1 ? ' +' + (evBy[k].length - 1) : ''}</span>` : ''}</button>`;
   }
   const evs = events().filter(e => e.date === S.sel);
   return `<div class="card cal"><div class="hd"><button class="ghost" data-mon="-1" aria-label="Voriger Monat">‹</button><h3 class="disp">${MON[mo]} ${y}</h3><button class="ghost" data-mon="1" aria-label="Nächster Monat">›</button></div><div class="days">${cells}</div></div>
-    <h3 class="disp dayh">Sonntag, ${dayLabel(S.sel)}</h3>
+    <h3 class="disp dayh">${wdName(S.sel)}, ${dayLabel(S.sel)}</h3>
     ${S.form ? viewForm() : S.pollForm ? viewPollForm() : (S.sel >= t ? `<div class="acts mt"><button class="pri" id="addQ">+ Sidequest eintragen</button><button id="addPoll">Abstimmung</button></div>` : '')}
     ${pollsHtml()}
     ${evs.map(e => questBody(e, false)).join('')}
-    ${!evs.length && !S.form && !S.pollForm && !pollsHtml() ? '<p class="empty">Für diesen Sonntag ist noch nichts eingetragen.</p>' : ''}`;
+    ${!evs.length && !S.form && !S.pollForm && !pollsHtml() ? '<p class="empty">Für diesen Tag ist noch nichts eingetragen. Sonntage sind rot markiert, aber du kannst jeden Tag wählen.</p>' : ''}`;
 }
 
 function viewForm() {
@@ -420,7 +425,7 @@ document.addEventListener('click', async ev => {
   if (d.react) { const cur = S.st.react[d.m]?.[S.me]; await op({ t: 'react', mid: d.m, e: cur === d.react ? '' : d.react }); return; }
   if (d.kick) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich?'; return; } await op({ t: 'kick', who: d.kick }); toast('Entfernt'); return; }
   if (b.id === 'leaveMem') { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich austreten?'; return; } await op({ t: 'leave' }); toast('Du bist ausgetreten'); return; }
-  if (d.ics) { const e = S.st.events[d.ics]; if (e) await saveFile('Sonntag-' + e.date + '.ics', 'text/calendar', icsFor(e)); return; }
+  if (d.ics) { const e = S.st.events[d.ics]; if (e) await saveFile('Termin-' + e.date + '.ics', 'text/calendar', icsFor(e)); return; }
   if (b.id === 'chkSrv') { await checkServer(); return; }
   if (b.id === 'bkMake') {
     const pw = $('#bkPw').value, msg = $('#bkMsg');
@@ -523,7 +528,7 @@ async function remind() {
   const next = upcoming()[0]; if (!next || daysUntil(next.date) > 1) return;
   const key = 'reminded_' + next.eid + '_' + daysUntil(next.date); if (await idb.get('kv', key)) return;
   await idb.put('kv', 1, key);
-  if ('Notification' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker?.ready; reg?.showNotification('Kommst du mit: ' + countdown(next.date) + ' ist Sonntag', { body: titleOf(next) + (next.clothing ? ' · Kleidung: ' + next.clothing : ''), icon: 'icons/icon-192.png', tag: 'remind' }); }
+  if ('Notification' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker?.ready; reg?.showNotification('Kommst du mit: ' + countdown(next.date) + ' ist ' + wdName(next.date), { body: titleOf(next) + (next.clothing ? ' · Kleidung: ' + next.clothing : ''), icon: 'icons/icon-192.png', tag: 'remind' }); }
 }
 
 window.addEventListener('online', () => { sync(); stream(); });
