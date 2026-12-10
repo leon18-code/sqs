@@ -148,7 +148,7 @@
   // ---------- Zustand aus allen Aktionen berechnen ----------
   function fold(records) {
     const ops = records.map(r => r.op).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
-    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [], polls: {}, votes: {}, rides: {}, exps: [], react: {}, owner: null, gone: {}, dpolls: {}, dvotes: {}, mdel: {} };
+    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [], polls: {}, votes: {}, rides: {}, exps: [], react: {}, owner: null, gone: {}, dpolls: {}, dvotes: {}, mdel: {}, ideas: {}, ivotes: {}, away: {} };
     for (const o of ops) {
       if (st.gone[o.a]) continue; // wer entfernt wurde oder ausgetreten ist, zählt ab da nicht mehr
       if (o.t === 'group') { if (!st.owner) st.owner = o.a; st.name = String(o.name || '').slice(0, 60); }
@@ -169,6 +169,11 @@
       else if (o.t === 'dpoll') { const ds = [...new Set((Array.isArray(o.dates) ? o.dates : []).map(String).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort().slice(0, 6); if (o.pid && ds.length >= 2 && !st.dpolls[o.pid]) st.dpolls[o.pid] = { pid: String(o.pid), q: String(o.q || '').slice(0, 100), dates: ds, owner: o.a, ts: o.ts }; }
       else if (o.t === 'dpoll-del') { const p = st.dpolls[o.pid]; if (p && p.owner === o.a) { delete st.dpolls[o.pid]; for (const k in st.dvotes) if (st.dvotes[k].pid === o.pid) delete st.dvotes[k]; } }
       else if (o.t === 'dvote') { const p = st.dpolls[o.pid], k = o.pid + '|' + o.d + '|' + o.a; if (p && p.dates.includes(o.d)) { if (o.s === 'ja' || o.s === 'nein') st.dvotes[k] = { pid: o.pid, d: o.d, a: o.a, s: o.s }; else delete st.dvotes[k]; } }
+      else if (o.t === 'idea') { const t = String(o.text || '').trim().slice(0, 80); if (o.iid && t && !st.ideas[o.iid] && Object.keys(st.ideas).length < 200) st.ideas[o.iid] = { iid: String(o.iid), text: t, a: o.a, ts: o.ts }; }
+      else if (o.t === 'idea-del') { const i = st.ideas[o.iid]; if (i && (i.a === o.a || o.a === st.owner)) { delete st.ideas[o.iid]; for (const k in st.ivotes) if (k.startsWith(o.iid + '|')) delete st.ivotes[k]; } }
+      else if (o.t === 'ivote') { if (st.ideas[o.iid]) { if (o.s) st.ivotes[o.iid + '|' + o.a] = 1; else delete st.ivotes[o.iid + '|' + o.a]; } }
+      else if (o.t === 'away') { const re = /^\d{4}-\d{2}-\d{2}$/; if (o.aid && re.test(o.from) && re.test(o.to) && o.from <= o.to && !st.away[o.aid]) st.away[o.aid] = { aid: String(o.aid), a: o.a, from: o.from, to: o.to, note: String(o.note || '').slice(0, 60) }; }
+      else if (o.t === 'away-del') { const x = st.away[o.aid]; if (x && x.a === o.a) delete st.away[o.aid]; }
       else if (o.t === 'mdel') { const mid = String(o.mid || ''); st.mdel[mid] = o.a; const m = st.msgs.find(x => x.id === mid); if (m && m.a === o.a && !m.del) { m.del = true; m.text = ''; st.news = st.news.filter(n => !(n.kind === 'ann' && n.ts === m.ts && n.a === m.a)); } }
       else if (o.t === 'msg') { const m = { ts: o.ts, a: o.a, kind: o.kind === 'ann' ? 'ann' : 'chat', text: String(o.text || '').slice(0, 4000), id: o.id, re: o.re ? String(o.re).slice(0, 60) : '' }; if (st.mdel[o.id] === o.a) { m.del = true; m.text = ''; } st.msgs.push(m); if (m.kind === 'ann') st.news.push({ ts: o.ts, a: o.a, kind: 'ann', text: m.text }); }
     }
