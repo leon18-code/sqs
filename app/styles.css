@@ -128,3 +128,5 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 @media(prefers-reduced-motion:reduce){.splash{animation-duration:.01s}}
 
 .qrbox{margin-top:12px;text-align:center}.qrbox svg{width:min(280px,80vw);height:auto;border-radius:8px}
+
+.upd{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:60;background:var(--red);color:#fff;border:0;border-radius:14px;padding:14px 16px;font-weight:700;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
