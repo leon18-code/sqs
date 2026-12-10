@@ -193,3 +193,4 @@ button.sm{min-height:32px;padding:4px 12px;font-size:13px}
 .hero-card .acts .yes,.hero-card .acts .no{min-height:48px;font-size:1.05rem;flex:1}
 button.big{min-height:52px;font-size:1.1rem;flex:1}
 .m{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rx:empty{display:none}
+.quote{font-size:12px;opacity:.8;border-left:3px solid var(--sky);padding:2px 8px;margin:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m.del .t{font-style:italic;opacity:.6}.replybar{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;padding:6px 10px;background:var(--skysoft);border-radius:12px;margin-bottom:6px}.replybar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
