@@ -148,7 +148,7 @@
   // ---------- Zustand aus allen Aktionen berechnen ----------
   function fold(records) {
     const ops = records.map(r => r.op).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
-    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [], polls: {}, votes: {}, rides: {}, exps: [], react: {}, owner: null, gone: {} };
+    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [], polls: {}, votes: {}, rides: {}, exps: [], react: {}, owner: null, gone: {}, dpolls: {}, dvotes: {} };
     for (const o of ops) {
       if (st.gone[o.a]) continue; // wer entfernt wurde oder ausgetreten ist, zählt ab da nicht mehr
       if (o.t === 'group') { if (!st.owner) st.owner = o.a; st.name = String(o.name || '').slice(0, 60); }
@@ -166,6 +166,9 @@
       else if (o.t === 'exp') { const c = Math.round(Number(o.cents)); if (o.eid && c >= 1 && c <= 1e7) st.exps.push({ id: o.id, eid: o.eid, a: o.a, what: String(o.what || '').slice(0, 60), cents: c }); }
       else if (o.t === 'exp-del') { st.exps = st.exps.filter(x => !(x.id === o.xid && x.a === o.a)); }
       else if (o.t === 'react') { const r = st.react[o.mid] || (st.react[o.mid] = {}); if (o.e === '👍' || o.e === '❤️' || o.e === '😂') r[o.a] = o.e; else delete r[o.a]; }
+      else if (o.t === 'dpoll') { const ds = [...new Set((Array.isArray(o.dates) ? o.dates : []).map(String).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort().slice(0, 6); if (o.pid && ds.length >= 2 && !st.dpolls[o.pid]) st.dpolls[o.pid] = { pid: String(o.pid), q: String(o.q || '').slice(0, 100), dates: ds, owner: o.a, ts: o.ts }; }
+      else if (o.t === 'dpoll-del') { const p = st.dpolls[o.pid]; if (p && p.owner === o.a) { delete st.dpolls[o.pid]; for (const k in st.dvotes) if (st.dvotes[k].pid === o.pid) delete st.dvotes[k]; } }
+      else if (o.t === 'dvote') { const p = st.dpolls[o.pid], k = o.pid + '|' + o.d + '|' + o.a; if (p && p.dates.includes(o.d)) { if (o.s === 'ja' || o.s === 'nein') st.dvotes[k] = { pid: o.pid, d: o.d, a: o.a, s: o.s }; else delete st.dvotes[k]; } }
       else if (o.t === 'msg') { const m = { ts: o.ts, a: o.a, kind: o.kind === 'ann' ? 'ann' : 'chat', text: String(o.text || '').slice(0, 4000), id: o.id }; st.msgs.push(m); if (m.kind === 'ann') st.news.push({ ts: o.ts, a: o.a, kind: 'ann', text: m.text }); }
     }
     return st;
