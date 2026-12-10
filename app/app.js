@@ -17,7 +17,23 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const S = { me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, kv: {} };
+const VER = '2026-12-10';
+// Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
+const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
+const NEWS = [{ v: '2026-12-10', items: [
+  'Abstimmungen im Kalender: Frage stellen, alle stimmen ab.',
+  'Mitfahren: eintragen, wer fährt (mit freien Plätzen) und wer eine Mitfahrt sucht.',
+  'Kosten teilen: Ausgaben eintragen, die App rechnet aus, wer wem wie viel gibt.',
+  '„In Kalender“: den Sonntag als Termin im Handy-Kalender speichern.',
+  'Sicherung: verschlüsselte Datei fürs neue Handy (Gruppe-Reiter).',
+  'Reaktionen im Chat: 👍 ❤️ 😂',
+  'Rückblick auf der Startseite.',
+  '„Verbindung prüfen“ beim Sync-Server zeigt, was klemmt.',
+  'Neue Gruppen verbinden sich automatisch mit dem Sync-Server, du musst nichts eintragen.',
+  'Datenschutz-Hinweis im Gruppe-Reiter.',
+  'Neue Gruppen auf dem Server brauchen einen Einrichtungscode vom Betreiber. Mitmachen per Einladung geht ohne.',
+  'Behoben: Eingaben gehen bei Hintergrund-Updates nicht mehr verloren. Dazu sanfte Animationen.'] }];
+const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, kv: {} };
 S.month = new Date(today().getFullYear(), today().getMonth(), 1);
 
 // ---------- Laden ----------
@@ -45,13 +61,13 @@ const titleOf = e => e.secret ? (S.secrets[e.eid]?.title ? S.secrets[e.eid].titl
 // Merkt sich Eingaben, Fokus und Scrollposition, damit ein Hintergrund-Update nichts überschreibt.
 function snapUi() {
   const m = $('#main'), box = $('#msgs'), a = document.activeElement, vals = {};
-  m.querySelectorAll('input[id],textarea[id]').forEach(el => { if (!el.readOnly) vals[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
-  return { vals, act: a && m.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null, y: window.scrollY, tab: S.tab, form: !!$('#qform'),
+  m.querySelectorAll('input[id],textarea[id],select[id]').forEach(el => { if (!el.readOnly) vals[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  return { vals, act: a && m.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null, y: window.scrollY, tab: S.tab, form: !!$('#qform,#pollF'),
     msgs: box ? { top: box.scrollTop, bottom: box.scrollHeight - box.scrollTop - box.clientHeight < 60 } : null };
 }
 function restoreUi(u) {
-  if (u.tab !== S.tab || u.form !== !!$('#qform')) return;
-  for (const id in u.vals) { const el = document.getElementById(id); if (!el || el.readOnly) continue; if (el.type === 'checkbox') el.checked = u.vals[id]; else if (el.value !== u.vals[id]) el.value = u.vals[id]; }
+  if (u.tab !== S.tab || u.form !== !!$('#qform,#pollF')) return;
+  for (const id in u.vals) { const el = document.getElementById(id); if (!el || el.readOnly) continue; if (el.type === 'file') continue; if (el.type === 'checkbox') el.checked = u.vals[id]; else if (el.value !== u.vals[id]) el.value = u.vals[id]; }
   const box = $('#msgs'); if (box && u.msgs) box.scrollTop = u.msgs.bottom ? box.scrollHeight : u.msgs.top;
   window.scrollTo(0, u.y);
   if (u.act) { const el = document.getElementById(u.act.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(u.act.s, u.act.e); } catch (e) {} } }
@@ -91,6 +107,7 @@ function sheet(dateStr) {
 function viewStart() {
   const up = upcoming(), next = up[0], st = S.st;
   let html = '';
+  if (S.needCode) html += `<div class="banner">Dein Sync-Server braucht einen Einrichtungscode, damit die Gruppe dort angelegt wird. Trage ihn unter Gruppe → Sync-Server ein.</div>`;
   if (next && daysUntil(next.date) <= 2 && !st.rsvp[next.eid + '|' + S.me]) html += `<div class="banner">${countdown(next.date)} ist Sonntag. Sag kurz Bescheid, ob du dabei bist.</div>`;
   if (next) {
     html += `<div class="card hero-card"><div class="next">${sheet(next.date)}<div class="info"><span class="cd">${countdown(next.date)}</span><h2 class="disp">${esc(titleOf(next))}</h2>${next.secret ? '<div class="tag">Geheimer Sidequest</div>' : ''}<div class="by">${next.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(next.owner))}</div></div></div>${questBody(next, true)}</div>`;
@@ -102,6 +119,12 @@ function viewStart() {
   if (later.length) html += `<section class="sec"><h3>Danach <small>${up.length - 1} geplant</small></h3>${later.map(e => `<button class="card row-btn" data-day="${e.date}"><span class="d">${parse(e.date).getDate()}<small>${MS[parse(e.date).getMonth()]}</small></span><span><b>${esc(titleOf(e))}</b><br><span class="by">${esc([e.cost, e.duration].filter(Boolean).join(' · ') || 'Details im Kalender')}</span></span></button>`).join('')}</section>`;
   const news = st.news.slice().sort((a, b) => b.ts - a.ts).slice(0, 5);
   html += `<section class="sec"><h3>Neuigkeiten</h3><div class="card">${news.length ? `<ul class="list">${news.map(n => `<li><span class="k${n.ts > S.kv.seenNews && n.a !== S.me ? ' new' : ''}">${n.kind === 'ann' ? 'Ansage' : n.kind === 'join' ? 'Neu dabei' : n.kind === 'reveal' ? 'Gelüftet' : 'Geplant'}</span><span class="tx">${newsText(n)}</span><span class="when">${fmtTime(n.ts)}</span></li>`).join('')}</ul>` : '<p class="by">Noch nichts passiert.</p>'}</div></section>`;
+  const today0 = ymd(today()), past = events().filter(e => e.date < today0);
+  if (past.length) {
+    const yes = {}; Object.values(st.rsvp).forEach(r => { if (r.s === 'ja' && past.some(e => e.eid === r.eid)) yes[r.a] = (yes[r.a] || 0) + 1; });
+    const top = Object.entries(yes).sort((a, b) => b[1] - a[1])[0];
+    html += `<section class="sec"><h3>Rückblick</h3><div class="card"><p><b>${past.length}</b> ${past.length === 1 ? 'Sonntag' : 'Sonntage'} mit Sidequest hinter euch.</p>${top ? `<p class="by">Meiste Zusagen: ${esc(nick(top[0]))} (${top[1]}×)</p>` : ''}<ul class="list">${past.slice(-3).reverse().map(e => `<li><span class="tx"><b>${esc(titleOf(e))}</b></span><span class="when">${esc(dayLabel(e.date))}</span></li>`).join('')}</ul></div></section>`;
+  }
   return html;
 }
 function newsText(n) {
@@ -125,7 +148,8 @@ function questBody(e, compact) {
     ${e.secret && sec?.notes ? `<p class="more"><b>Deine geheime Notiz:</b> ${esc(sec.notes)}</p>` : ''}
     <div class="acts"><button class="yes" data-rsvp="ja" data-e="${e.eid}" aria-pressed="${mine?.s === 'ja'}">Bin dabei</button><button class="no" data-rsvp="nein" data-e="${e.eid}" aria-pressed="${mine?.s === 'nein'}">Kann nicht</button>
     <span class="rs">${yes.length ? 'Dabei: ' + yes.map(r => esc(nick(r.a))).join(', ') : 'Noch keine Zusagen'}</span></div>
-    <div class="acts"><button class="ghost" data-share="${e.eid}">Teilen</button>${isMine(e) ? `${e.secret ? `<button class="sky" data-reveal="${e.eid}">Überraschung lüften</button>` : ''}<button data-edit="${e.eid}">Bearbeiten</button><button class="ghost" data-del="${e.eid}">Löschen</button>` : ''}</div>
+    <div class="acts"><button class="ghost" data-share="${e.eid}">Teilen</button><button class="ghost" data-ics="${e.eid}">In Kalender</button>${isMine(e) ? `${e.secret ? `<button class="sky" data-reveal="${e.eid}">Überraschung lüften</button>` : ''}<button data-edit="${e.eid}">Bearbeiten</button><button class="ghost" data-del="${e.eid}">Löschen</button>` : ''}</div>
+    ${compact ? '' : ridesHtml(e) + expHtml(e)}
   </div>`;
 }
 
@@ -143,9 +167,10 @@ function viewCal() {
   const evs = events().filter(e => e.date === S.sel);
   return `<div class="card cal"><div class="hd"><button class="ghost" data-mon="-1" aria-label="Voriger Monat">‹</button><h3 class="disp">${MON[mo]} ${y}</h3><button class="ghost" data-mon="1" aria-label="Nächster Monat">›</button></div><div class="days">${cells}</div></div>
     <h3 class="disp dayh">Sonntag, ${dayLabel(S.sel)}</h3>
-    ${S.form ? viewForm() : (S.sel >= t ? `<button class="pri wide mt" id="addQ">+ Sidequest eintragen</button>` : '')}
+    ${S.form ? viewForm() : S.pollForm ? viewPollForm() : (S.sel >= t ? `<div class="acts mt"><button class="pri" id="addQ">+ Sidequest eintragen</button><button id="addPoll">Abstimmung</button></div>` : '')}
+    ${pollsHtml()}
     ${evs.map(e => questBody(e, false)).join('')}
-    ${!evs.length && !S.form ? '<p class="empty">Für diesen Sonntag ist noch nichts eingetragen.</p>' : ''}`;
+    ${!evs.length && !S.form && !S.pollForm && !pollsHtml() ? '<p class="empty">Für diesen Sonntag ist noch nichts eingetragen.</p>' : ''}`;
 }
 
 function viewForm() {
@@ -171,7 +196,7 @@ function viewForm() {
 
 function viewChat() {
   const list = S.st.msgs;
-  return `<div class="chat"><div class="msgs" id="msgs">${list.length ? list.map(m => `<div class="m${m.a === S.me ? ' mine' : ''}${m.kind === 'ann' ? ' ann' : ''}${S.pending.has(m.id) ? ' pending' : ''}"><div class="who">${m.kind === 'ann' ? 'Ansage von ' : ''}${esc(nick(m.a))}</div><div class="t">${esc(m.text)}</div><div class="tm">${fmtTime(m.ts)}</div></div>`).join('') : `<p class="empty">Noch keine Nachrichten.${S.g.server ? ' Schreib die erste!' : ' Ohne Sync-Server bleiben Nachrichten nur auf diesem Handy.'}</p>`}</div>
+  return `<div class="chat"><div class="msgs" id="msgs">${list.length ? list.map(m => `<div class="m${m.a === S.me ? ' mine' : ''}${m.kind === 'ann' ? ' ann' : ''}${S.pending.has(m.id) ? ' pending' : ''}"><div class="who">${m.kind === 'ann' ? 'Ansage von ' : ''}${esc(nick(m.a))}</div><div class="t">${esc(m.text)}</div><div class="tm">${fmtTime(m.ts)}</div><div class="rx">${['👍', '❤️', '😂'].map(em => { const rx = S.st.react[m.id] || {}, c = Object.values(rx).filter(x => x === em).length; return `<button class="rxb${rx[S.me] === em ? ' on' : ''}" data-react="${em}" data-m="${m.id}" aria-pressed="${rx[S.me] === em}">${em}${c ? ' <span>' + c + '</span>' : ''}</button>`; }).join('')}</div></div>`).join('') : `<p class="empty">Noch keine Nachrichten.${S.g.server ? ' Schreib die erste!' : ' Ohne Sync-Server bleiben Nachrichten nur auf diesem Handy.'}</p>`}</div>
   <form class="send" id="sendF"><textarea id="msgIn" placeholder="Nachricht …" aria-label="Nachricht" maxlength="4000"></textarea><button class="pri" type="submit">Senden</button></form>
   <label class="annt"><input type="checkbox" id="annChk"> Als Ankündigung senden (erscheint bei allen unter Neuigkeiten)</label></div>`;
 }
@@ -192,18 +217,24 @@ function viewGroup() {
     : `<p>Damit andere mitplanen können, braucht die Gruppe einen Sync-Server. Bis dahin liegt alles nur auf diesem Handy. Einzelne Sidequests kannst du trotzdem über „Teilen“ per WhatsApp oder Signal verschicken.</p>`}
   </div></section>
   <section class="sec"><h3>Sync-Server <small>${g.server ? 'verbunden' : 'nicht verbunden'}</small></h3><form class="card" id="srvF">
-    <label for="srvIn">Adresse</label><input id="srvIn" type="url" inputmode="url" placeholder="https://sync.deine-domain.de" value="${esc(g.server || '')}">
-    <div class="acts"><button type="submit">${g.server ? 'Server ändern' : 'Verbinden'}</button></div>
+    <label for="srvIn">Adresse</label><input id="srvIn" type="url" inputmode="url" placeholder="https://sync.deine-domain.de" value="${esc(g.server || DEFAULT_SERVER)}">
+    <label for="codeIn">Einrichtungscode <span class="by">(nur zum Gründen neuer Gruppen nötig, du bekommst ihn vom Betreiber)</span></label><input id="codeIn" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" maxlength="20">${S.needCode ? '<p class="note"><b>Dieser Server braucht einen Einrichtungscode, damit deine Gruppe dort angelegt wird.</b> Trage ihn oben ein und tippe auf Verbinden.</p>' : ''}<div class="acts"><button type="submit">${g.server ? 'Server ändern' : 'Verbinden'}</button>${g.server ? '<button type="button" id="chkSrv">Verbindung prüfen</button>' : ''}</div><p class="note pre" id="chkOut"></p>
     <p class="note">Der Server speichert nur verschlüsselte Daten. Namen, Nachrichten und Pläne kann er nicht lesen.</p></form></section>
   <section class="sec"><h3>Mitteilungen</h3><div class="card">
     ${pushOk ? `<button class="sky" id="pushBtn">${Notification.permission === 'granted' ? 'Mitteilungen sind an' : 'Mitteilungen aktivieren'}</button>` : '<p class="by">Dieses Gerät kann keine Mitteilungen. Auf dem iPhone geht das erst, wenn die App über „Teilen → Zum Home-Bildschirm“ installiert ist.</p>'}
     <p class="note">Du bekommst Bescheid bei neuen Nachrichten, Ansagen und neuen Sidequests, und am Samstagabend eine Erinnerung. Ohne Sync-Server gibt es nur Erinnerungen beim Öffnen der App.</p></div></section>
+  <section class="sec"><h3>Sicherung</h3><div class="card"><p class="note">Alles liegt nur auf diesem Handy. Mit einer Sicherung holst du es auf einem neuen Handy zurück. Die Datei ist mit deinem Passwort verschlüsselt. Ohne das Passwort ist sie wertlos und lässt sich nicht retten.</p>
+    <label for="bkPw">Passwort (mindestens 8 Zeichen)</label><input id="bkPw" type="password" autocomplete="new-password">
+    <div class="acts"><button class="pri" id="bkMake">Sicherung speichern</button></div>
+    <label for="bkFile" class="mt">Sicherung wiederherstellen</label><input id="bkFile" type="file" accept=".kdm">
+    <div class="acts"><button id="bkRestore">Wiederherstellen</button></div><p class="note pre" id="bkMsg"></p></div></section>
+  <section class="sec"><h3>Datenschutz</h3><div class="card"><p class="note">Alles, was du einträgst, wird auf deinem Handy verschlüsselt, bevor es den Sync-Server erreicht. Der Server und sein Betreiber können Namen, Nachrichten und Pläne nicht lesen.</p><p class="note">Der Server sieht technisch, dass eine Gruppe (zufällige Kennung) zu einer bestimmten Zeit Daten abgleicht und wie groß die Pakete sind. Für eine anonyme Nutzungszählung wird zusätzlich die grobe Region deines Geräts (die Zeitzone, z. B. Europe/Berlin) gezählt. IP-Adressen, Namen, Cookies und Werbe-Kennungen werden nicht gespeichert. Mit „Gruppe auf diesem Handy löschen“ entfernst du deine lokalen Daten.</p></div></section>
   <section class="sec"><h3>Ich</h3><form class="card" id="nickF"><label for="nickIn">Spitzname</label><input id="nickIn" value="${esc(st.members[S.me]?.nick || '')}" maxlength="30"><div class="acts"><button type="submit">Speichern</button></div></form></section>
   <section class="sec"><h3>Gruppen</h3><div class="card">
     ${S.groups.length > 1 ? S.groups.map(x => `<button class="row-btn" data-go="${esc(x.gid)}">${esc(x.name || 'Gruppe')}${x.gid === g.gid ? ' (offen)' : ''}</button>`).join('') : ''}
     <form id="newG"><label for="newGName">Neue Gruppe</label><input id="newGName" placeholder="Name der Gruppe" maxlength="40" required><div class="acts"><button type="submit">Gründen</button></div></form>
     <form id="joinPaste"><label for="joinIn">Einladungslink einfügen</label><input id="joinIn" placeholder="https://…#j=…" autocomplete="off"><div class="acts"><button type="submit">Beitreten</button></div></form>
-    <div class="acts"><button class="ghost" id="leaveG">Gruppe auf diesem Handy löschen</button></div></div></section>`;
+    <div class="acts"><button id="wnBtn">Was ist neu?</button><button class="ghost" id="leaveG">Gruppe auf diesem Handy löschen</button></div></div></section>`;
 }
 
 function viewWelcome() {
@@ -214,13 +245,121 @@ function viewWelcome() {
   <label for="joinIn">Einladungslink</label><input id="joinIn" placeholder="https://…#j=…" autocomplete="off"><label for="joinNick">Dein Spitzname</label><input id="joinNick" maxlength="30"><div class="acts"><button type="submit">Beitreten</button></div></form></div>`;
 }
 
+// ---------- Abstimmung, Mitfahren, Kosten ----------
+const money = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+function viewPollForm() {
+  return `<form class="card sheet-form" id="pollF"><h3>Abstimmung für den ${esc(dayLabel(S.sel))}</h3>
+  <label for="p_q">Frage</label><input id="p_q" maxlength="100" placeholder="Was machen wir?" required>
+  <label for="p_opts">Antworten (eine pro Zeile, 2 bis 6)</label><textarea id="p_opts" maxlength="400" placeholder="Bouldern&#10;Minigolf&#10;Kino"></textarea>
+  <div class="acts"><button class="pri" type="submit">Starten</button><button type="button" id="cancelP">Abbrechen</button></div></form>`;
+}
+function pollsHtml() {
+  const st = S.st, ps = Object.values(st.polls).filter(p => p.date === S.sel).sort((a, b) => a.ts - b.ts);
+  return ps.map(p => {
+    const votes = Object.values(st.votes).filter(v => v.pid === p.pid), cnt = p.opts.map((_, i) => votes.filter(v => v.i === i).length);
+    const tot = votes.length, top = Math.max(...cnt), mine = st.votes[p.pid + '|' + S.me]?.i;
+    return `<div class="card poll"><h4>${esc(p.q)}</h4><div class="by">Abstimmung von ${esc(nick(p.owner))} · ${tot} ${tot === 1 ? 'Stimme' : 'Stimmen'}</div>
+    ${p.opts.map((o, i) => `<button class="opt${mine === i ? ' on' : ''}${tot && cnt[i] === top ? ' lead' : ''}" data-vote="${i}" data-p="${p.pid}" aria-pressed="${mine === i}"><span class="ot">${esc(o)}</span><span class="oc">${cnt[i]}</span><progress max="${tot || 1}" value="${cnt[i]}" aria-hidden="true"></progress>${cnt[i] ? `<span class="ov">${votes.filter(v => v.i === i).map(v => esc(nick(v.a))).join(', ')}</span>` : ''}</button>`).join('')}
+    ${p.owner === S.me ? `<div class="acts"><button class="ghost" data-pdel="${p.pid}">Abstimmung löschen</button></div>` : ''}</div>`;
+  }).join('');
+}
+function ridesHtml(e) {
+  const rs = Object.values(S.st.rides).filter(r => r.eid === e.eid), offers = rs.filter(r => r.kind === 'offer'), needs = rs.filter(r => r.kind === 'need'), mine = S.st.rides[e.eid + '|' + S.me];
+  const lines = [offers.length && '<b>Fahren:</b> ' + offers.map(r => esc(nick(r.a)) + ' (' + r.seats + (r.seats === 1 ? ' Platz' : ' Plätze') + ')').join(', '), needs.length && '<b>Suchen eine Mitfahrt:</b> ' + needs.map(r => esc(nick(r.a))).join(', ')].filter(Boolean);
+  return `<div class="sub"><h5>Mitfahren</h5>${lines.length ? `<p class="more">${lines.join('<br>')}</p>` : '<p class="note">Noch niemand eingetragen.</p>'}
+  <div class="acts"><label class="sr" for="seat_${e.eid}">Freie Plätze</label><select id="seat_${e.eid}">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}"${mine?.seats === n ? ' selected' : ''}>${n} ${n === 1 ? 'Platz' : 'Plätze'}</option>`).join('')}</select><button data-ride="offer" data-e="${e.eid}" aria-pressed="${mine?.kind === 'offer'}">Ich fahre</button><button data-ride="need" data-e="${e.eid}" aria-pressed="${mine?.kind === 'need'}">Suche Mitfahrt</button>${mine ? `<button class="ghost" data-ride="none" data-e="${e.eid}">Zurücknehmen</button>` : ''}</div></div>`;
+}
+function expHtml(e) {
+  const xs = S.st.exps.filter(x => x.eid === e.eid), yes = Object.values(S.st.rsvp).filter(r => r.eid === e.eid && r.s === 'ja').map(r => r.a);
+  const people = [...new Set([...yes, ...xs.map(x => x.a)])], total = xs.reduce((n, x) => n + x.cents, 0);
+  let settle = '';
+  if (xs.length && people.length > 1) {
+    const share = total / people.length, bal = people.map(a => ({ a, b: Math.round(xs.filter(x => x.a === a).reduce((n, x) => n + x.cents, 0) - share) }));
+    const debt = bal.filter(x => x.b < 0).map(x => ({ ...x })).sort((p, q) => p.b - q.b), cred = bal.filter(x => x.b > 0).map(x => ({ ...x })).sort((p, q) => q.b - p.b), pay = [];
+    let i = 0, j = 0;
+    while (i < debt.length && j < cred.length) { const m = Math.min(-debt[i].b, cred[j].b); pay.push(`${esc(nick(debt[i].a))} gibt ${esc(nick(cred[j].a))} ${money(m)}`); debt[i].b += m; cred[j].b -= m; if (debt[i].b === 0) i++; if (cred[j].b === 0) j++; }
+    settle = pay.length ? `<p class="more"><b>Ausgleich:</b> ${pay.join(' · ')}</p>` : '<p class="more">Alles ausgeglichen.</p>';
+  }
+  return `<div class="sub"><h5>Kosten teilen</h5>${xs.length ? `<ul class="list">${xs.map(x => `<li><span class="tx">${esc(x.what || 'Ausgabe')} · ${money(x.cents)} · ${esc(nick(x.a))}</span>${x.a === S.me ? `<button class="ghost sm" data-xdel="${x.id}">Löschen</button>` : ''}</li>`).join('')}</ul><p class="by">Gesamt ${money(total)} · geteilt durch ${people.length}</p>${settle}` : '<p class="note">Noch keine Ausgaben.</p>'}
+  <form class="exp" data-e="${e.eid}"><input id="xw_${e.eid}" placeholder="Was?" maxlength="60" aria-label="Wofür"><input id="xa_${e.eid}" inputmode="decimal" placeholder="Betrag in €" maxlength="9" aria-label="Betrag in Euro"><button type="submit">Eintragen</button></form>
+  <p class="note">Geteilt wird durch alle, die „Bin dabei“ gedrückt haben, und alle, die etwas bezahlt haben.</p></div>`;
+}
+
+// ---------- Kalender-Datei, Dateien speichern ----------
+const te = new TextEncoder();
+const icsEsc = t => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+function icsFold(l) { const out = []; let cur = ''; for (const ch of l) { if (te.encode(cur + ch).length > 73) { out.push(cur); cur = ' ' + ch; } else cur += ch; } out.push(cur); return out.join('\r\n'); }
+function icsFor(e) {
+  const d = e.date.replace(/-/g, ''), now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const title = e.secret ? 'Überraschung (Kommst du mit)' : titleOf(e);
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kommst du mit//DE', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + e.eid + '@kommst-du-mit', 'DTSTAMP:' + now];
+  if (/^\d{2}:\d{2}$/.test(e.time || '')) {
+    let mins = 180; const h = /(\d+(?:[.,]\d+)?)\s*(?:std|h\b|stunde)/i.exec(e.duration || ''), mi = /(\d+)\s*min/i.exec(e.duration || '');
+    if (h) mins = Math.round(parseFloat(h[1].replace(',', '.')) * 60); else if (mi) mins = Number(mi[1]);
+    mins = Math.min(720, Math.max(15, mins));
+    L.push('DTSTART:' + d + 'T' + e.time.replace(':', '') + '00', 'DURATION:PT' + Math.floor(mins / 60) + 'H' + (mins % 60) + 'M');
+  } else { const n = parse(e.date); n.setDate(n.getDate() + 1); L.push('DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + ymd(n).replace(/-/g, '')); }
+  L.push('SUMMARY:' + icsEsc(title));
+  if (e.meet && !/^https?:/i.test(e.meet)) L.push('LOCATION:' + icsEsc(e.meet));
+  L.push('DESCRIPTION:' + icsEsc(shareText(e) + (e.notes && !e.secret ? '\n' + e.notes : '')), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Kommst du mit', 'TRIGGER:-PT1H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR');
+  return L.map(icsFold).join('\r\n') + '\r\n';
+}
+async function saveFile(name, type, data) {
+  const blob = new Blob([data], { type }), file = new File([blob], name, { type });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return true; } } catch (e) { if (e.name === 'AbortError') return false; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
+}
+
+// ---------- Sicherung (mit Passwort verschlüsselt) ----------
+async function bkKey(pw, salt) { const km = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 300000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
+async function makeBackup(pw) {
+  const data = { v: 1, me: await idb.get('kv', 'me'), defaultServer: (await idb.get('kv', 'defaultServer')) || '', groups: await idb.all('groups'), ops: await idb.all('ops'), secrets: await idb.all('secrets') };
+  const salt = rnd(16), iv = rnd(12), key = await bkKey(pw, salt), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(data))));
+  const out = new Uint8Array(32 + ct.length); out.set(te.encode('KDM1'), 0); out.set(salt, 4); out.set(iv, 20); out.set(ct, 32); return out;
+}
+async function restoreBackup(buf, pw) {
+  const u = new Uint8Array(buf);
+  if (u.length < 48 || new TextDecoder().decode(u.slice(0, 4)) !== 'KDM1') throw new Error('Das ist keine Sicherungsdatei von dieser App.');
+  let data; try { const key = await bkKey(pw, u.slice(4, 20)); data = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(20, 32) }, key, u.slice(32)))); } catch (e) { throw new Error('Passwort falsch oder Datei beschädigt.'); }
+  if (!data || data.v !== 1 || !Array.isArray(data.groups) || !Array.isArray(data.ops) || !Array.isArray(data.secrets)) throw new Error('Die Sicherung ist unvollständig.');
+  const groups = data.groups.filter(g => g && typeof g.gid === 'string' && typeof g.key === 'string');
+  const ops = data.ops.filter(r => r && typeof r.g === 'string' && typeof r.id === 'string' && r.op && typeof r.op === 'object');
+  const secrets = data.secrets.filter(x => x && typeof x.eid === 'string');
+  await idb.putMany('groups', groups); await idb.putMany('ops', ops); await idb.putMany('secrets', secrets);
+  if (typeof data.me === 'string' && data.me) await idb.put('kv', data.me, 'me');
+  if (data.defaultServer) await idb.put('kv', data.defaultServer, 'defaultServer');
+  if (groups[0]) await idb.put('kv', groups[0].gid, 'last');
+  await ensureMe(); return groups.length;
+}
+
+// ---------- Verbindung prüfen, Was ist neu ----------
+async function checkServer() {
+  const out = $('#chkOut'), g = S.g, L = [], show = () => { out.textContent = L.join('\n'); };
+  if (!g.server) { L.push('Noch kein Server eingetragen.'); return show(); }
+  L.push('Prüfe …'); show(); L.length = 0;
+  try { const j = await (await fetch(g.server + '/api/ping', { cache: 'no-store' })).json(); if (j && j.sqs === 1) L.push('✓ Server antwortet'); else { L.push('✗ Die Adresse antwortet, ist aber kein passender Server'); return show(); } }
+  catch (e) { L.push('✗ Server nicht erreichbar. Internet, Adresse oder Server prüfen.'); return show(); }
+  try { await SQ.api(g, '/ops?since=' + (g.lastSeq || 0)); L.push('✓ Gruppe und Schlüssel passen'); }
+  catch (e) { L.push(e.status === 404 ? '✗ Der Server kennt diese Gruppe nicht (oder der Schlüssel passt nicht). Neuer Einladungslink nötig oder Server neu verbinden.' : '✗ Gruppe nicht abrufbar (' + (e.message || 'Fehler') + ')'); }
+  L.push(S.pending.size ? '… ' + S.pending.size + ' Aktion(en) warten aufs Senden' : '✓ Nichts wartet aufs Senden');
+  show();
+}
+function showNews(all, since) {
+  if (document.getElementById('wn')) return;
+  const list = NEWS.filter(n => all || !since || n.v > since).slice(0, all ? 5 : 3); if (!list.length) return;
+  const w = document.createElement('div'); w.id = 'wn'; w.className = 'wn'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'wnT');
+  w.innerHTML = `<div class="wnc"><h3 class="disp" id="wnT">Was ist neu?</h3>${list.map(n => `<p class="by">Stand ${esc(dayLabel(n.v))} ${esc(n.v.slice(0, 4))}</p><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}<button class="pri" id="wnOk">Verstanden</button></div>`;
+  document.body.appendChild(w); $('#wnOk').focus();
+}
+async function closeNews() { document.getElementById('wn')?.remove(); await idb.put('kv', VER, 'seenVer'); }
+
 // ---------- Aktionen ----------
 async function op(o) { await addOp(S.g, o); await refresh(true); sync(); }
 async function ensureMe() { let me = await idb.get('kv', 'me'); if (!me) { me = newId(); await idb.put('kv', me, 'me'); } S.me = me; }
 
 async function createGroup(name, nickName) {
   const gid = b64u.enc(rnd(16)), key = b64u.enc(rnd(32));
-  const server = (await idb.get('kv', 'defaultServer')) || '';
+  const server = (await idb.get('kv', 'defaultServer')) || DEFAULT_SERVER;
   const g = { gid, key, server, name, lastSeq: 0, pendingCreate: !!server };
   await idb.put('groups', g); await idb.put('kv', gid, 'last'); S.g = g;
   await addOp(g, { t: 'group', name }); await addOp(g, { t: 'member', nick: nickName });
@@ -265,12 +404,39 @@ async function shareOrCopy(text, title) {
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.t) { if (S.g && S.st && S.tab !== d.t) { if (S.tab === 'chat') seen('chat'); if (S.tab === 'start') seen('news'); } S.tab = d.t; S.form = null; render(); window.scrollTo(0, 0); if (d.t === 'chat') seen('chat'); if (d.t === 'start') seen('news'); return; }
+  if (d.t) { if (S.g && S.st && S.tab !== d.t) { if (S.tab === 'chat') seen('chat'); if (S.tab === 'start') seen('news'); } S.tab = d.t; S.form = null; S.pollForm = false; render(); window.scrollTo(0, 0); if (d.t === 'chat') seen('chat'); if (d.t === 'start') seen('news'); return; }
+  if (b.id === 'wnOk') { await closeNews(); return; }
+  if (b.id === 'wnBtn') { showNews(true); return; }
+  if (b.id === 'addPoll') { S.pollForm = true; render(); $('#p_q').focus(); return; }
+  if (b.id === 'cancelP') { S.pollForm = false; render(); return; }
+  if (d.vote !== undefined) { const mine = S.st.votes[d.p + '|' + S.me]?.i, i = Number(d.vote); await op({ t: 'vote', pid: d.p, i: mine === i ? -1 : i }); return; }
+  if (d.pdel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await op({ t: 'poll-del', pid: d.pdel }); toast('Gelöscht'); return; }
+  if (d.ride) { await op({ t: 'ride', eid: d.e, kind: d.ride, seats: Number(document.getElementById('seat_' + d.e)?.value) || 1 }); return; }
+  if (d.xdel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich?'; return; } await op({ t: 'exp-del', xid: d.xdel }); return; }
+  if (d.react) { const cur = S.st.react[d.m]?.[S.me]; await op({ t: 'react', mid: d.m, e: cur === d.react ? '' : d.react }); return; }
+  if (d.ics) { const e = S.st.events[d.ics]; if (e) await saveFile('Sonntag-' + e.date + '.ics', 'text/calendar', icsFor(e)); return; }
+  if (b.id === 'chkSrv') { await checkServer(); return; }
+  if (b.id === 'bkMake') {
+    const pw = $('#bkPw').value, msg = $('#bkMsg');
+    if (pw.length < 8) { msg.textContent = 'Das Passwort braucht mindestens 8 Zeichen.'; return; }
+    msg.textContent = 'Wird verschlüsselt …';
+    try { const ok = await saveFile('Kommst-du-mit-Sicherung-' + ymd(new Date()) + '.kdm', 'application/octet-stream', await makeBackup(pw)); msg.textContent = ok ? 'Sicherung erstellt. Bewahre Datei und Passwort getrennt und sicher auf.' : ''; } catch (e) { msg.textContent = 'Das hat nicht geklappt.'; }
+    return;
+  }
+  if (b.id === 'bkRestore') {
+    const f = $('#bkFile').files[0], pw = $('#bkPw').value, msg = $('#bkMsg');
+    if (!f) { msg.textContent = 'Bitte zuerst die Sicherungsdatei auswählen.'; return; }
+    if (!pw) { msg.textContent = 'Bitte das Passwort eintragen.'; return; }
+    if (S.groups.length && d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich? Das ersetzt dein Profil auf diesem Handy'; return; }
+    msg.textContent = 'Wird entschlüsselt …';
+    try { const n = await restoreBackup(await f.arrayBuffer(), pw); S.tab = 'start'; await refresh(); toast(n + (n === 1 ? ' Gruppe' : ' Gruppen') + ' wiederhergestellt'); } catch (e) { msg.textContent = e.message; }
+    return;
+  }
   if (d.mon) { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + Number(d.mon), 1); render(); return; }
-  if (d.day || d.plan) { S.sel = d.day || d.plan; const x = parse(S.sel); S.month = new Date(x.getFullYear(), x.getMonth(), 1); S.form = d.plan ? {} : null; S.tab = 'kal'; render(); if (d.plan) $('#f_title').focus(); return; }
-  if (b.id === 'addQ') { S.form = {}; render(); $('#f_title').focus(); return; }
+  if (d.day || d.plan) { S.sel = d.day || d.plan; const x = parse(S.sel); S.month = new Date(x.getFullYear(), x.getMonth(), 1); S.pollForm = false; S.form = d.plan ? {} : null; S.tab = 'kal'; render(); if (d.plan) $('#f_title').focus(); return; }
+  if (b.id === 'addQ') { S.pollForm = false; S.form = {}; render(); $('#f_title').focus(); return; }
   if (b.id === 'cancelF') { S.form = null; render(); return; }
-  if (d.edit) { const e = S.st.events[d.edit], s = S.secrets[d.edit] || {}; S.form = { ...e, title: s.title || e.title, notes: e.secret ? s.notes : e.notes }; S.sel = e.date; S.tab = 'kal'; render(); return; }
+  if (d.edit) { const e = S.st.events[d.edit], s = S.secrets[d.edit] || {}; S.pollForm = false; S.form = { ...e, title: s.title || e.title, notes: e.secret ? s.notes : e.notes }; S.sel = e.date; S.tab = 'kal'; render(); return; }
   if (d.del) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await idb.del('secrets', d.del); await op({ t: 'event-del', eid: d.del }); toast('Gelöscht'); return; }
   if (d.reveal) { const s = S.secrets[d.reveal]; if (!s) return; if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Jetzt für alle lüften?'; return; } await op({ t: 'reveal', eid: d.reveal, title: s.title, notes: s.notes || '' }); return; }
   if (d.rsvp) { await op({ t: 'rsvp', eid: d.e, s: d.rsvp }); return; }
@@ -286,14 +452,24 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target;
   try {
     if (f.id === 'qform') return await saveForm();
+    if (f.id === 'pollF') {
+      const q = $('#p_q').value.trim(), opts = [...new Set($('#p_opts').value.split('\n').map(x => x.trim()).filter(Boolean))].slice(0, 6);
+      if (!q) return toast('Bitte eine Frage eintragen.'); if (opts.length < 2) return toast('Bitte mindestens zwei Antworten eintragen.');
+      S.pollForm = false; await op({ t: 'poll', pid: newId(), date: S.sel, q, opts }); toast('Abstimmung gestartet'); return;
+    }
+    if (f.classList.contains('exp')) {
+      const [w, a] = f.querySelectorAll('input'), cents = Math.round(parseFloat(String(a.value).replace(/\s/g, '').replace(',', '.')) * 100);
+      if (!(cents >= 1 && cents <= 1e7)) return toast('Bitte einen Betrag eingeben, z. B. 12,50.');
+      const what = w.value.trim() || 'Ausgabe'; w.value = ''; a.value = ''; await op({ t: 'exp', eid: f.dataset.e, what, cents }); return;
+    }
     if (f.id === 'sendF') { const v = $('#msgIn').value.trim(); if (!v) return; const ann = $('#annChk').checked; $('#msgIn').value = ''; await op({ t: 'msg', kind: ann ? 'ann' : 'chat', text: v }); seen('chat'); return; }
     if (f.id === 'nickF') { const n = $('#nickIn').value.trim(); if (n) { await op({ t: 'member', nick: n }); toast('Gespeichert'); } return; }
     if (f.id === 'newG') { const name = $('#newGName').value.trim(), n = ($('#nickStart')?.value || S.st?.members[S.me]?.nick || '').trim() || 'Ich'; if (name) await createGroup(name, n); return; }
     if (f.id === 'joinPaste') { const inv = parseInvite($('#joinIn').value); if (!inv) return toast('Das ist kein gültiger Einladungslink.'); await joinGroup(inv, ($('#joinNick')?.value || S.st?.members[S.me]?.nick || '').trim()); return; }
-    if (f.id === 'srvF') { const url = $('#srvIn').value; toast('Verbinde …'); await SQ.connectServer(S.g.gid, url); await idb.put('kv', url.trim().replace(/\/+$/, ''), 'defaultServer'); await refresh(); toast('Verbunden. Jetzt kannst du Leute einladen.'); return; }
+    if (f.id === 'srvF') { const url = $('#srvIn').value, code = $('#codeIn').value.trim(); if (code) await idb.put('kv', code, 'createCode'); toast('Verbinde …'); await SQ.connectServer(S.g.gid, url); await idb.put('kv', url.trim().replace(/\/+$/, ''), 'defaultServer'); S.needCode = false; await refresh(); sync(); toast('Verbunden. Jetzt kannst du Leute einladen.'); return; }
   } catch (e) { toast(e.message && !/^HTTP/.test(e.message) ? e.message : 'Das ging gerade nicht. Später nochmal versuchen.'); }
 });
-document.addEventListener('keydown', ev => { if (ev.target.id === 'msgIn' && ev.key === 'Enter' && !ev.shiftKey && window.matchMedia('(pointer:fine)').matches) { ev.preventDefault(); $('#sendF').requestSubmit(); } });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('wn')) closeNews(); if (ev.target.id === 'msgIn' && ev.key === 'Enter' && !ev.shiftKey && window.matchMedia('(pointer:fine)').matches) { ev.preventDefault(); $('#sendF').requestSubmit(); } });
 
 // ---------- Sync, Live-Verbindung, Mitteilungen ----------
 let syncBusy = false;
@@ -301,7 +477,7 @@ async function sync() {
   if (!S.g?.server || syncBusy) { setNet(); return; }
   syncBusy = true;
   try { const before = S.pending.size, fresh = await syncGroup(S.g.gid); await load(); if (fresh.length || before !== S.pending.size) render(true); setNet(true); if ((!streamCtl || streamCtl.gid !== S.g.gid) && !document.hidden) stream(); }
-  catch (e) { setNet(false); }
+  catch (e) { setNet(false); const nc = e.status === 403 && /Einrichtungscode/.test(e.message || ''); if (nc !== S.needCode) { S.needCode = nc; render(true); } }
   finally { syncBusy = false; }
 }
 function setNet(ok) {
@@ -374,5 +550,6 @@ setInterval(() => { if (!document.hidden) sync(); }, 60000);
     $('#joinNick').focus(); toast('Du wurdest eingeladen. Spitzname eingeben und beitreten.');
   } else render();
   setNet(); sync(); stream(); remind();
+  const sv = await idb.get('kv', 'seenVer'); if (sv !== VER) { if (!sv && !S.groups.length) await idb.put('kv', VER, 'seenVer'); else showNews(false, sv); }
 })().catch(e => { $('#main').innerHTML = '<p class="empty">Die App kann auf diesem Gerät keine Daten speichern (privater Modus oder blockierter Speicher). Bitte im normalen Browser öffnen.</p>'; });
 })();
