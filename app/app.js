@@ -19,10 +19,11 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-13';
+const VER = '2026-12-14';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-13', items: [
+const NEWS = [{ v: '2026-12-14', items: [
+  'Einfacher: Im Kalender gibt es nur noch einen Knopf „+ Neu“, und das Formular zeigt zuerst nur das Wichtigste. Alles andere steht unter „Mehr Angaben“.'] }, { v: '2026-12-13', items: [
   'Termin finden: Schlag mehrere Tage vor, alle tippen „Passt“ oder „Passt nicht“, und der Ersteller legt den besten Tag fest.'] }, { v: '2026-12-12', items: [
   'Jeden Tag wählbar: Im Kalender kannst du jetzt jeden Tag antippen, nicht nur Sonntage. Sonntage bleiben rot markiert und sind der Standard.',
   'Im Kalender steht bei jedem Tag mit Termin gleich, was geplant ist.'] }, { v: '2026-12-11', items: [
@@ -39,7 +40,7 @@ const NEWS = [{ v: '2026-12-13', items: [
   'Datenschutz-Hinweis im Gruppe-Reiter.',
   'Neue Gruppen auf dem Server brauchen einen Einrichtungscode vom Betreiber. Mitmachen per Einladung geht ohne.',
   'Behoben: Eingaben gehen bei Hintergrund-Updates nicht mehr verloren. Dazu sanfte Animationen.'] }];
-const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, kv: {} };
+const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, kv: {} };
 S.month = new Date(today().getFullYear(), today().getMonth(), 1);
 
 // ---------- Laden ----------
@@ -174,7 +175,7 @@ function viewCal() {
   const evs = events().filter(e => e.date === S.sel);
   return `<div class="card cal"><div class="hd"><button class="ghost" data-mon="-1" aria-label="Voriger Monat">‹</button><h3 class="disp">${MON[mo]} ${y}</h3><button class="ghost" data-mon="1" aria-label="Nächster Monat">›</button></div><div class="days">${cells}</div></div>
     <h3 class="disp dayh">${wdName(S.sel)}, ${dayLabel(S.sel)}</h3>
-    ${S.form ? viewForm() : S.pollForm ? viewPollForm() : (S.sel >= t ? `<div class="acts mt"><button class="pri" id="addQ">+ Sidequest eintragen</button><button id="addPoll">Abstimmung</button><button id="addDPoll">Termin finden</button></div>` : '')}
+    ${S.form ? viewForm() : S.pollForm ? viewPollForm() : (S.sel >= t ? `<div class="acts mt">${S.menu ? `<button class="pri" id="addQ">Sidequest eintragen</button><button id="addDPoll">Termin finden</button><button id="addPoll">Abstimmung</button><button class="ghost" id="addNew">Schließen</button>` : `<button class="pri big" id="addNew">+ Neu</button>`}</div>` : '')}
     ${dpollsHtml()}${pollsHtml()}
     ${evs.map(e => questBody(e, false)).join('')}
     ${!evs.length && !S.form && !S.pollForm && !pollsHtml() ? '<p class="empty">Für diesen Tag ist noch nichts eingetragen. Sonntage sind rot markiert, aber du kannst jeden Tag wählen.</p>' : ''}`;
@@ -185,18 +186,22 @@ function viewForm() {
   return `<form class="card sheet-form" id="qform">
     <h3>${f.eid ? 'Sidequest bearbeiten' : 'Neuer Sidequest'}</h3>
     <label for="f_title">Was macht ihr?</label><input id="f_title" value="${v('title')}" placeholder="z. B. Bouldern und danach Döner" maxlength="80" required>
+    <div class="f2">
+      <div><label for="f_time">Treffen um</label><input id="f_time" type="time" value="${v('time')}"></div>
+    </div>
+    <label for="f_meet">Treffpunkt</label><input id="f_meet" value="${v('meet')}" placeholder="Bahnhof, Gleis 3 oder Maps-Link" maxlength="100">
+    <details class="moref" ${f.secret || f.anon || f.cost || f.duration || f.distance || f.clothing || f.items || f.notes ? 'open' : ''}><summary>Mehr Angaben (geheim, Kosten, Kleidung, Mitbringen …)</summary>
     <label class="chk"><input type="checkbox" id="f_secret" ${f.secret ? 'checked' : ''}> Geheim halten: die anderen sehen nur Datum, Kosten, Dauer und Randinfos</label>
     <label class="chk"><input type="checkbox" id="f_anon" ${f.anon ? 'checked' : ''}> Ohne meinen Namen eintragen</label>
     <div class="f2">
       <div><label for="f_cost">Kosten</label><input id="f_cost" value="${v('cost')}" placeholder="ca. 25 €" maxlength="30"></div>
       <div><label for="f_duration">Dauer</label><input id="f_duration" value="${v('duration')}" placeholder="3 Std." maxlength="30"></div>
       <div><label for="f_distance">Entfernung</label><input id="f_distance" value="${v('distance')}" placeholder="20 min / 15 km" maxlength="30"></div>
-      <div><label for="f_time">Treffen um</label><input id="f_time" type="time" value="${v('time')}"></div>
     </div>
-    <label for="f_meet">Treffpunkt</label><input id="f_meet" value="${v('meet')}" placeholder="Bahnhof, Gleis 3 oder Maps-Link" maxlength="100">
+
     <label for="f_clothing">Kleidung</label><input id="f_clothing" value="${v('clothing')}" placeholder="Sportsachen, wetterfest" maxlength="120">
     <label for="f_items">Mitbringen</label><input id="f_items" value="${v('items')}" placeholder="Handtuch, Wasser, Bargeld" maxlength="160">
-    <label for="f_notes">Notizen <span class="by">(bei geheimen Sidequests nur für dich)</span></label><textarea id="f_notes" maxlength="1000">${v('notes')}</textarea>
+    <label for="f_notes">Notizen <span class="by">(bei geheimen Sidequests nur für dich)</span></label><textarea id="f_notes" maxlength="1000">${v('notes')}</textarea></details>
     <div class="acts"><button class="pri" type="submit">Speichern</button><button type="button" id="cancelF">Abbrechen</button></div>
   </form>`;
 }
@@ -437,8 +442,9 @@ document.addEventListener('click', async ev => {
   if (d.t) { if (S.g && S.st && S.tab !== d.t) { if (S.tab === 'chat') seen('chat'); if (S.tab === 'start') seen('news'); } S.tab = d.t; S.form = null; S.pollForm = false; render(); window.scrollTo(0, 0); if (d.t === 'chat') seen('chat'); if (d.t === 'start') seen('news'); return; }
   if (b.id === 'wnOk') { await closeNews(); return; }
   if (b.id === 'wnBtn') { showNews(true); return; }
-  if (b.id === 'addDPoll') { S.pollForm = 'date'; S.form = null; render(); $('#p_q').focus(); return; }
-  if (b.id === 'addPoll') { S.pollForm = true; render(); $('#p_q').focus(); return; }
+  if (b.id === 'addNew') { S.menu = !S.menu; render(); return; }
+  if (b.id === 'addDPoll') { S.menu = false; S.pollForm = 'date'; S.form = null; render(); $('#p_q').focus(); return; }
+  if (b.id === 'addPoll') { S.menu = false; S.pollForm = true; render(); $('#p_q').focus(); return; }
   if (b.id === 'cancelP') { S.pollForm = false; render(); return; }
   if (d.dvote) { const k = d.dp + '|' + d.dd + '|' + S.me, cur = S.st.dvotes[k]?.s; await op({ t: 'dvote', pid: d.dp, d: d.dd, s: cur === d.dvote ? '' : d.dvote }); return; }
   if (d.ddel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await op({ t: 'dpoll-del', pid: d.ddel }); toast('Gelöscht'); return; }
@@ -470,7 +476,7 @@ document.addEventListener('click', async ev => {
   }
   if (d.mon) { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + Number(d.mon), 1); render(); return; }
   if (d.day || d.plan) { S.sel = d.day || d.plan; const x = parse(S.sel); S.month = new Date(x.getFullYear(), x.getMonth(), 1); S.pollForm = false; S.form = d.plan ? {} : null; S.tab = 'kal'; render(); if (d.plan) $('#f_title').focus(); return; }
-  if (b.id === 'addQ') { S.pollForm = false; S.form = {}; render(); $('#f_title').focus(); return; }
+  if (b.id === 'addQ') { S.menu = false; S.pollForm = false; S.form = {}; render(); $('#f_title').focus(); return; }
   if (b.id === 'cancelF') { S.form = null; render(); return; }
   if (d.edit) { const e = S.st.events[d.edit], s = S.secrets[d.edit] || {}; S.pollForm = false; S.form = { ...e, title: s.title || e.title, notes: e.secret ? s.notes : e.notes }; S.sel = e.date; S.tab = 'kal'; render(); return; }
   if (d.del) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await idb.del('secrets', d.del); await op({ t: 'event-del', eid: d.del }); toast('Gelöscht'); return; }
