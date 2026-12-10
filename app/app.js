@@ -19,10 +19,11 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-14';
+const VER = '2026-12-15';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-14', items: [
+const NEWS = [{ v: '2026-12-15', items: [
+  'Im Chat erscheinen die Reaktionen (👍 ❤️ 😂) erst, wenn du eine Nachricht länger gedrückt hältst.'] }, { v: '2026-12-14', items: [
   'Einfacher: Im Kalender gibt es nur noch einen Knopf „+ Neu“, und das Formular zeigt zuerst nur das Wichtigste. Alles andere steht unter „Mehr Angaben“.'] }, { v: '2026-12-13', items: [
   'Termin finden: Schlag mehrere Tage vor, alle tippen „Passt“ oder „Passt nicht“, und der Ersteller legt den besten Tag fest.'] }, { v: '2026-12-12', items: [
   'Jeden Tag wählbar: Im Kalender kannst du jetzt jeden Tag antippen, nicht nur Sonntage. Sonntage bleiben rot markiert und sind der Standard.',
@@ -40,7 +41,7 @@ const NEWS = [{ v: '2026-12-14', items: [
   'Datenschutz-Hinweis im Gruppe-Reiter.',
   'Neue Gruppen auf dem Server brauchen einen Einrichtungscode vom Betreiber. Mitmachen per Einladung geht ohne.',
   'Behoben: Eingaben gehen bei Hintergrund-Updates nicht mehr verloren. Dazu sanfte Animationen.'] }];
-const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, kv: {} };
+const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, rxOpen: null, kv: {} };
 S.month = new Date(today().getFullYear(), today().getMonth(), 1);
 
 // ---------- Laden ----------
@@ -208,7 +209,7 @@ function viewForm() {
 
 function viewChat() {
   const list = S.st.msgs;
-  return `<div class="chat"><div class="msgs" id="msgs">${list.length ? list.map(m => `<div class="m${m.a === S.me ? ' mine' : ''}${m.kind === 'ann' ? ' ann' : ''}${S.pending.has(m.id) ? ' pending' : ''}"><div class="who">${m.kind === 'ann' ? 'Ansage von ' : ''}${esc(nick(m.a))}</div><div class="t">${esc(m.text)}</div><div class="tm">${fmtTime(m.ts)}</div><div class="rx">${['👍', '❤️', '😂'].map(em => { const rx = S.st.react[m.id] || {}, c = Object.values(rx).filter(x => x === em).length; return `<button class="rxb${rx[S.me] === em ? ' on' : ''}" data-react="${em}" data-m="${m.id}" aria-pressed="${rx[S.me] === em}">${em}${c ? ' <span>' + c + '</span>' : ''}</button>`; }).join('')}</div></div>`).join('') : `<p class="empty">Noch keine Nachrichten.${S.g.server ? ' Schreib die erste!' : ' Ohne Sync-Server bleiben Nachrichten nur auf diesem Handy.'}</p>`}</div>
+  return `<div class="chat"><div class="msgs" id="msgs">${list.length ? list.map(m => `<div data-mid="${m.id}" class="m${m.a === S.me ? ' mine' : ''}${m.kind === 'ann' ? ' ann' : ''}${S.pending.has(m.id) ? ' pending' : ''}"><div class="who">${m.kind === 'ann' ? 'Ansage von ' : ''}${esc(nick(m.a))}</div><div class="t">${esc(m.text)}</div><div class="tm">${fmtTime(m.ts)}</div><div class="rx">${['👍', '❤️', '😂'].map(em => { const rx = S.st.react[m.id] || {}, c = Object.values(rx).filter(x => x === em).length; if (!c && S.rxOpen !== m.id) return ''; return `<button class="rxb${rx[S.me] === em ? ' on' : ''}" data-react="${em}" data-m="${m.id}" aria-pressed="${rx[S.me] === em}">${em}${c ? ' <span>' + c + '</span>' : ''}</button>`; }).join('')}</div></div>`).join('') : `<p class="empty">Noch keine Nachrichten.${S.g.server ? ' Schreib die erste!' : ' Ohne Sync-Server bleiben Nachrichten nur auf diesem Handy.'}</p>`}</div>
   <form class="send" id="sendF"><textarea id="msgIn" placeholder="Nachricht …" aria-label="Nachricht" maxlength="4000"></textarea><button class="pri" type="submit">Senden</button></form>
   <label class="annt"><input type="checkbox" id="annChk"> Als Ankündigung senden (erscheint bei allen unter Neuigkeiten)</label></div>`;
 }
@@ -453,7 +454,7 @@ document.addEventListener('click', async ev => {
   if (d.pdel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await op({ t: 'poll-del', pid: d.pdel }); toast('Gelöscht'); return; }
   if (d.ride) { await op({ t: 'ride', eid: d.e, kind: d.ride, seats: Number(document.getElementById('seat_' + d.e)?.value) || 1 }); return; }
   if (d.xdel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich?'; return; } await op({ t: 'exp-del', xid: d.xdel }); return; }
-  if (d.react) { const cur = S.st.react[d.m]?.[S.me]; await op({ t: 'react', mid: d.m, e: cur === d.react ? '' : d.react }); return; }
+  if (d.react) { S.rxOpen = null; const cur = S.st.react[d.m]?.[S.me]; await op({ t: 'react', mid: d.m, e: cur === d.react ? '' : d.react }); return; }
   if (d.kick) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich?'; return; } await op({ t: 'kick', who: d.kick }); toast('Entfernt'); return; }
   if (b.id === 'leaveMem') { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich austreten?'; return; } await op({ t: 'leave' }); toast('Du bist ausgetreten'); return; }
   if (d.ics) { const e = S.st.events[d.ics]; if (e) await saveFile('Termin-' + e.date + '.ics', 'text/calendar', icsFor(e)); return; }
@@ -490,6 +491,14 @@ document.addEventListener('click', async ev => {
   if (b.id === 'leaveG') { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich alles dieser Gruppe von diesem Handy löschen?'; return; } await SQ.idb.clearGroup(S.g.gid); await idb.del('kv', 'last'); S.tab = 'start'; await refresh(); return; }
 });
 
+let lpT = null;
+document.addEventListener('pointerdown', ev => {
+  const m = ev.target.closest?.('#msgs .m'); if (!m || ev.target.closest('button')) return;
+  const id = m.dataset.mid; if (!id) return;
+  clearTimeout(lpT); lpT = setTimeout(() => { S.rxOpen = S.rxOpen === id ? null : id; render(); }, 500);
+});
+['pointerup', 'pointermove', 'pointercancel', 'scroll'].forEach(t => document.addEventListener(t, () => clearTimeout(lpT), true));
+document.addEventListener('contextmenu', ev => { if (ev.target.closest?.('#msgs .m')) ev.preventDefault(); });
 document.addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target;
   try {
