@@ -19,10 +19,11 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-16';
+const VER = '2026-12-17';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-16', items: [
+const NEWS = [{ v: '2026-12-17', items: [
+  'Neue Gruppen zeigen auf der Startseite drei einfache Schritte: Freunde einladen, ersten Sidequest eintragen, Mitteilungen einschalten.'] }, { v: '2026-12-16', items: [
   'Chat: Halte eine Nachricht gedrückt, dann kannst du darauf antworten. Eigene Nachrichten kannst du für alle löschen.'] }, { v: '2026-12-15', items: [
   'Im Chat erscheinen die Reaktionen (👍 ❤️ 😂) erst, wenn du eine Nachricht länger gedrückt hältst.'] }, { v: '2026-12-14', items: [
   'Einfacher: Im Kalender gibt es nur noch einen Knopf „+ Neu“, und das Formular zeigt zuerst nur das Wichtigste. Alles andere steht unter „Mehr Angaben“.'] }, { v: '2026-12-13', items: [
@@ -55,6 +56,7 @@ async function load() {
     S.st = await SQ.state(S.g.gid);
     S.pending = new Set((await idb.byGroup('outbox', S.g.gid)).map(o => o.id));
     S.kv.seenChat = (await idb.get('kv', 'seenChat_' + S.g.gid)) || 0;
+    S.kv.hideGuide = !!(await idb.get('kv', 'hideGuide_' + S.g.gid));
     S.kv.seenNews = (await idb.get('kv', 'seenNews_' + S.g.gid)) || 0;
   }
 }
@@ -113,6 +115,18 @@ function sheet(dateStr) {
   return `<div class="sheet"><div class="rings"><i></i><i></i><i></i></div><div class="wd">${wdName(dateStr)}</div><div class="big disp">${d.getDate()}</div><div class="mo">${MON[d.getMonth()]}</div></div>`;
 }
 
+function startGuide() {
+  if (S.kv.hideGuide) return '';
+  const st = S.st, pushOk = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+  const ns = ymd(nextSunday(new Date()));
+  const steps = [
+    [Object.keys(st.members).length > 1, 'Freunde einladen', S.g.server ? '<button class="pri sm" id="shareInv">Link teilen</button>' : '<span class="by">Dafür brauchst du einen Sync-Server (Gruppe → Sync-Server).</span>'],
+    [!!Object.keys(st.events).length, 'Ersten Sidequest eintragen', `<button class="sm" data-plan="${ns}">Eintragen</button>`],
+    [!pushOk || Notification.permission === 'granted', 'Mitteilungen einschalten', '<button class="sm" id="pushBtn">Einschalten</button>']
+  ];
+  if (steps.every(x => x[0])) return '';
+  return `<section class="card guide"><h3>So legst du los</h3><ol class="list">${steps.map(x => `<li class="${x[0] ? 'done' : ''}"><span>${x[0] ? '✓ ' : ''}${x[1]}</span>${x[0] ? '' : x[2]}</li>`).join('')}</ol><button class="ghost sm" id="hideGuide">Ausblenden</button></section>`;
+}
 function viewStart() {
   const up = upcoming(), next = up[0], st = S.st;
   let html = '';
@@ -124,6 +138,7 @@ function viewStart() {
     const ns = ymd(nextSunday(new Date()));
     html += `<div class="card hero-card"><div class="next">${sheet(ns)}<div class="info"><span class="cd">${countdown(ns)}</span><h2 class="disp">Noch nichts geplant</h2><p class="by">Such dir einen Tag aus (am liebsten einen Sonntag) und trag den ersten Sidequest ein.</p><button class="pri mt" data-plan="${ns}">Sidequest planen</button></div></div></div>`;
   }
+  html += startGuide();
   const later = up.slice(1, 5);
   if (later.length) html += `<section class="sec"><h3>Danach <small>${up.length - 1} geplant</small></h3>${later.map(e => `<button class="card row-btn" data-day="${e.date}"><span class="d">${parse(e.date).getDate()}<small>${MS[parse(e.date).getMonth()]}</small></span><span><b>${esc(titleOf(e))}</b><br><span class="by">${esc([e.cost, e.duration].filter(Boolean).join(' · ') || 'Details im Kalender')}</span></span></button>`).join('')}</section>`;
   const news = st.news.slice().sort((a, b) => b.ts - a.ts).slice(0, 5);
@@ -492,6 +507,7 @@ document.addEventListener('click', async ev => {
   if (d.go) { await idb.put('kv', d.go, 'last'); S.tab = 'start'; await refresh(); sync(); return; }
   if (b.id === 'qrInv') { const box = document.getElementById('qrBox'); if (!box.hidden) { box.hidden = true; box.innerHTML = ''; b.textContent = 'QR-Code'; return; } try { box.innerHTML = window.qrSvg(inviteLink()) + '<p class="note">Die andere Person scannt den Code mit der Kamera. Er enthält den Gruppenschlüssel: nur auf deinem Bildschirm zeigen, nicht fotografieren lassen.</p>'; box.hidden = false; b.textContent = 'QR-Code verbergen'; } catch (e) { toast('Link zu lang für einen QR-Code'); } return; }
   if (b.id === 'shareInv') { shareOrCopy('Kommst du mit? Unsere Gruppe „' + S.st.name + '“: ' + inviteLink(), 'Einladung'); return; }
+  if (b.id === 'hideGuide') { S.kv.hideGuide = true; await idb.put('kv', 1, 'hideGuide_' + S.g.gid); render(); return; }
   if (b.id === 'pushBtn') { enablePush(); return; }
   if (b.id === 'leaveG') { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich alles dieser Gruppe von diesem Handy löschen?'; return; } await SQ.idb.clearGroup(S.g.gid); await idb.del('kv', 'last'); S.tab = 'start'; await refresh(); return; }
 });
