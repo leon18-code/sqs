@@ -1,6 +1,10 @@
 # Ersetze die Domain durch deine eigene (z. B. kostenlos von duckdns.org).
 deine-sqs.duckdns.org {
 	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
 	reverse_proxy sqs:8080
 	log {
 		output discard
