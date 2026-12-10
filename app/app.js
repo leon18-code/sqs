@@ -19,10 +19,11 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-12';
+const VER = '2026-12-13';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-12', items: [
+const NEWS = [{ v: '2026-12-13', items: [
+  'Termin finden: Schlag mehrere Tage vor, alle tippen „Passt“ oder „Passt nicht“, und der Ersteller legt den besten Tag fest.'] }, { v: '2026-12-12', items: [
   'Jeden Tag wählbar: Im Kalender kannst du jetzt jeden Tag antippen, nicht nur Sonntage. Sonntage bleiben rot markiert und sind der Standard.',
   'Im Kalender steht bei jedem Tag mit Termin gleich, was geplant ist.'] }, { v: '2026-12-11', items: [
   'Gruppe verwalten: Der Gründer kann Leute entfernen, jeder kann selbst austreten.'] }, { v: '2026-12-10', items: [
@@ -173,8 +174,8 @@ function viewCal() {
   const evs = events().filter(e => e.date === S.sel);
   return `<div class="card cal"><div class="hd"><button class="ghost" data-mon="-1" aria-label="Voriger Monat">‹</button><h3 class="disp">${MON[mo]} ${y}</h3><button class="ghost" data-mon="1" aria-label="Nächster Monat">›</button></div><div class="days">${cells}</div></div>
     <h3 class="disp dayh">${wdName(S.sel)}, ${dayLabel(S.sel)}</h3>
-    ${S.form ? viewForm() : S.pollForm ? viewPollForm() : (S.sel >= t ? `<div class="acts mt"><button class="pri" id="addQ">+ Sidequest eintragen</button><button id="addPoll">Abstimmung</button></div>` : '')}
-    ${pollsHtml()}
+    ${S.form ? viewForm() : S.pollForm ? viewPollForm() : (S.sel >= t ? `<div class="acts mt"><button class="pri" id="addQ">+ Sidequest eintragen</button><button id="addPoll">Abstimmung</button><button id="addDPoll">Termin finden</button></div>` : '')}
+    ${dpollsHtml()}${pollsHtml()}
     ${evs.map(e => questBody(e, false)).join('')}
     ${!evs.length && !S.form && !S.pollForm && !pollsHtml() ? '<p class="empty">Für diesen Tag ist noch nichts eingetragen. Sonntage sind rot markiert, aber du kannst jeden Tag wählen.</p>' : ''}`;
 }
@@ -256,7 +257,27 @@ function viewWelcome() {
 
 // ---------- Abstimmung, Mitfahren, Kosten ----------
 const money = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+function viewDatePollForm() {
+  const t = ymd(today());
+  return `<form class="card sheet-form" id="pollF"><h3>Termin finden</h3>
+  <label for="p_q">Was wollt ihr machen?</label><input id="p_q" maxlength="100" placeholder="z. B. Brunch" required>
+  <label for="dd_0">Mögliche Tage (mindestens 2, höchstens 5)</label>
+  ${[0, 1, 2, 3, 4].map(i => `<input id="dd_${i}" type="date" min="${t}" aria-label="Tag ${i + 1}">`).join('')}
+  <div class="acts"><button class="pri" type="submit">Starten</button><button type="button" id="cancelP">Abbrechen</button></div></form>`;
+}
+function dpollsHtml() {
+  const st = S.st, ps = Object.values(st.dpolls).sort((a, b) => a.ts - b.ts);
+  return ps.map(p => {
+    const vs = Object.values(st.dvotes).filter(v => v.pid === p.pid), yes = d => vs.filter(v => v.d === d && v.s === 'ja'), no = d => vs.filter(v => v.d === d && v.s === 'nein');
+    const top = Math.max(0, ...p.dates.map(d => yes(d).length));
+    return `<div class="card poll"><h4>${esc(p.q)}</h4><div class="by">Terminfindung von ${esc(nick(p.owner))}. Tippe bei jedem Tag, ob es passt.</div>
+    ${p.dates.map(d => { const y = yes(d), n = no(d), mine = st.dvotes[p.pid + '|' + d + '|' + S.me]?.s; return `<div class="opt dp${top && y.length === top ? ' lead' : ''}"><span class="ot">${esc(wdName(d))}, ${esc(dayLabel(d))}</span><span class="oc">${y.length} ja</span>${y.length ? `<span class="ov">${y.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}${n.length ? `<span class="ov">Nein: ${n.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}
+      <span class="acts"><button class="sm" data-dvote="ja" data-dp="${p.pid}" data-dd="${d}" aria-pressed="${mine === 'ja'}">Passt</button><button class="sm" data-dvote="nein" data-dp="${p.pid}" data-dd="${d}" aria-pressed="${mine === 'nein'}">Passt nicht</button>${p.owner === S.me ? `<button class="sm ghost" data-dfix="${d}" data-dp="${p.pid}">Festlegen</button>` : ''}</span></div>`; }).join('')}
+    ${p.owner === S.me ? `<div class="acts"><button class="ghost" data-ddel="${p.pid}">Terminfindung löschen</button></div>` : ''}</div>`;
+  }).join('');
+}
 function viewPollForm() {
+  if (S.pollForm === 'date') return viewDatePollForm();
   return `<form class="card sheet-form" id="pollF"><h3>Abstimmung für den ${esc(dayLabel(S.sel))}</h3>
   <label for="p_q">Frage</label><input id="p_q" maxlength="100" placeholder="Was machen wir?" required>
   <label for="p_opts">Antworten (eine pro Zeile, 2 bis 6)</label><textarea id="p_opts" maxlength="400" placeholder="Bouldern&#10;Minigolf&#10;Kino"></textarea>
@@ -416,8 +437,12 @@ document.addEventListener('click', async ev => {
   if (d.t) { if (S.g && S.st && S.tab !== d.t) { if (S.tab === 'chat') seen('chat'); if (S.tab === 'start') seen('news'); } S.tab = d.t; S.form = null; S.pollForm = false; render(); window.scrollTo(0, 0); if (d.t === 'chat') seen('chat'); if (d.t === 'start') seen('news'); return; }
   if (b.id === 'wnOk') { await closeNews(); return; }
   if (b.id === 'wnBtn') { showNews(true); return; }
+  if (b.id === 'addDPoll') { S.pollForm = 'date'; S.form = null; render(); $('#p_q').focus(); return; }
   if (b.id === 'addPoll') { S.pollForm = true; render(); $('#p_q').focus(); return; }
   if (b.id === 'cancelP') { S.pollForm = false; render(); return; }
+  if (d.dvote) { const k = d.dp + '|' + d.dd + '|' + S.me, cur = S.st.dvotes[k]?.s; await op({ t: 'dvote', pid: d.dp, d: d.dd, s: cur === d.dvote ? '' : d.dvote }); return; }
+  if (d.ddel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await op({ t: 'dpoll-del', pid: d.ddel }); toast('Gelöscht'); return; }
+  if (d.dfix) { const p = S.st.dpolls[d.dp]; if (!p) return; if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich festlegen?'; return; } S.sel = d.dfix; await op({ t: 'event', eid: newId(), date: d.dfix, secret: false, anon: false, cost: '', duration: '', distance: '', time: '', meet: '', clothing: '', items: '', title: p.q, notes: '' }); await op({ t: 'dpoll-del', pid: d.dp }); toast('Termin festgelegt'); return; }
   if (d.vote !== undefined) { const mine = S.st.votes[d.p + '|' + S.me]?.i, i = Number(d.vote); await op({ t: 'vote', pid: d.p, i: mine === i ? -1 : i }); return; }
   if (d.pdel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await op({ t: 'poll-del', pid: d.pdel }); toast('Gelöscht'); return; }
   if (d.ride) { await op({ t: 'ride', eid: d.e, kind: d.ride, seats: Number(document.getElementById('seat_' + d.e)?.value) || 1 }); return; }
@@ -463,6 +488,11 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target;
   try {
     if (f.id === 'qform') return await saveForm();
+    if (f.id === 'pollF' && S.pollForm === 'date') {
+      const q = $('#p_q').value.trim(), t0 = ymd(today()), dates = [...new Set([0, 1, 2, 3, 4].map(i => $('#dd_' + i).value).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= t0))];
+      if (!q) return toast('Bitte eintragen, was ihr machen wollt.'); if (dates.length < 2) return toast('Bitte mindestens zwei Tage auswählen.');
+      S.pollForm = false; await op({ t: 'dpoll', pid: newId(), q, dates }); toast('Terminfindung gestartet'); return;
+    }
     if (f.id === 'pollF') {
       const q = $('#p_q').value.trim(), opts = [...new Set($('#p_opts').value.split('\n').map(x => x.trim()).filter(Boolean))].slice(0, 6);
       if (!q) return toast('Bitte eine Frage eintragen.'); if (opts.length < 2) return toast('Bitte mindestens zwei Antworten eintragen.');
