@@ -19,10 +19,13 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-19';
+const VER = '2026-12-21';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-19', items: [
+const NEWS = [{ v: '2026-12-21', items: [
+  'Das Sidequest-Formular zeigt wieder alle Felder auf einen Blick: Kosten, Dauer, Entfernung, Treffzeit und Treffpunkt.',
+  'Bei „Termin finden“ kannst du jetzt auch Treffpunkt und Kosten angeben.'] }, { v: '2026-12-20', items: [
+  'Abwesend und Terminfindung: Die Datumsfelder zeigen jetzt das gewählte Datum gut lesbar an, und bei Abwesenheiten steht „von … bis …“ mit der Anzahl der Tage.'] }, { v: '2026-12-19', items: [
   'Soundboard im Chat: Spiel Sounds ab, die alle mit offener App hören können.',
   'Und ein paar Kleinigkeiten zum Entdecken … 🎉'] }, { v: '2026-12-18', items: [
   'Ideen-Topf: Sammelt Ideen, stimmt mit 👍 ab und lasst euch mit „Überrasch uns“ eine vorschlagen.',
@@ -88,7 +91,7 @@ function restoreUi(u) {
   window.scrollTo(0, u.y);
   if (u.act) { const el = document.getElementById(u.act.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(u.act.s, u.act.e); } catch (e) {} } }
 }
-function render(soft) {
+function render(soft) { setTimeout(syncDp, 0);
   const ui = soft ? snapUi() : null;
   $('#gname').textContent = S.st?.name || 'Sonntag mit deinen Leuten';
   $('#tabs').hidden = !S.g;
@@ -170,9 +173,17 @@ function awayHtml() {
   const st = S.st, t = ymd(today()), list = Object.values(st.away).filter(x => x.to >= t).sort((a, b) => a.from.localeCompare(b.from));
   const f = d => dayLabel(d);
   return `<section class="sec"><h3>Abwesend</h3><div class="card">
-    ${list.length ? `<ul class="list">${list.map(x => `<li><span class="tx">${esc(nick(x.a))}: ${esc(f(x.from))} bis ${esc(f(x.to))}${x.note ? ' · ' + esc(x.note) : ''}</span>${x.a === S.me ? `<button class="ghost sm" data-adel="${x.aid}" aria-label="Eintrag löschen">✕</button>` : ''}</li>`).join('')}</ul>` : '<p class="note">Niemand hat sich abgemeldet. Bist du im Urlaub? Trag es ein, dann sehen es die anderen bei der Terminfindung.</p>'}
-    <form id="awayF"><div class="f2"><div><label for="aw_f">Von</label><input id="aw_f" type="date" min="${t}" required></div><div><label for="aw_t">Bis</label><input id="aw_t" type="date" min="${t}" required></div></div><input id="aw_n" maxlength="60" placeholder="Grund (freiwillig)" aria-label="Grund"><div class="acts"><button type="submit">Abwesenheit eintragen</button></div></form></div></section>`;
+    ${list.length ? `<ul class="list">${list.map(x => { const n = Math.round((parse(x.to) - parse(x.from)) / 864e5) + 1; return `<li class="awrow"><div><b>${esc(nick(x.a))}</b><br><span class="by">${esc(x.from === x.to ? dshort(x.from) : dshort(x.from) + ' bis ' + dshort(x.to))} · ${n} ${n === 1 ? 'Tag' : 'Tage'}${x.note ? ' · ' + esc(x.note) : ''}</span></div>${x.a === S.me ? `<button class="ghost sm" data-adel="${x.aid}" aria-label="Eintrag löschen">Löschen</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="note">Niemand hat sich abgemeldet. Bist du im Urlaub? Trag es ein, dann sehen es die anderen bei der Terminfindung.</p>'}
+    <form id="awayF"><div class="f2"><div><label>Von</label>${dpick('aw_f', 'Abwesend von', t)}</div><div><label>Bis</label>${dpick('aw_t', 'Abwesend bis', t)}</div></div><p class="note" id="awPrev">Wähle Anfang und Ende deiner Abwesenheit.</p><input id="aw_n" maxlength="60" placeholder="Grund (freiwillig)" aria-label="Grund"><div class="acts"><button type="submit">Abwesenheit eintragen</button></div></form></div></section>`;
 }
+const dpick = (id, aria, min) => `<label class="dpick"><span class="dv" aria-hidden="true">Datum wählen</span><input id="${id}" type="date" min="${min}" aria-label="${aria}"></label>`;
+const dshort = v => wdName(v).slice(0, 2) + ', ' + parse(v).getDate() + '. ' + MON[parse(v).getMonth()].slice(0, 3) + (parse(v).getFullYear() !== today().getFullYear() ? ' ' + parse(v).getFullYear() : '');
+function syncDp() {
+  document.querySelectorAll('.dpick').forEach(l => { const i = l.querySelector('input'), sp = l.querySelector('.dv'); sp.textContent = i.value ? dshort(i.value) : 'Datum wählen'; l.classList.toggle('set', !!i.value); });
+  const pv = $('#awPrev'); if (pv) { const a = $('#aw_f').value, z = $('#aw_t').value; if (a && z) { const n = Math.round((parse(z) - parse(a)) / 864e5) + 1; pv.textContent = n < 1 ? 'Das Ende liegt vor dem Anfang. Bitte prüfen.' : 'Du bist abwesend von ' + dshort(a) + ' bis ' + dshort(z) + ' (' + n + (n === 1 ? ' Tag' : ' Tage') + ').'; } else pv.textContent = 'Wähle Anfang und Ende deiner Abwesenheit.'; }
+}
+document.addEventListener('input', ev => { if (ev.target.type === 'date') syncDp(); });
+document.addEventListener('change', ev => { if (ev.target.type === 'date') syncDp(); });
 function awayOn(d) { return Object.values(S.st.away).filter(x => x.from <= d && d <= x.to).map(x => esc(nick(x.a))); }
 function startGuide() {
   if (S.kv.hideGuide) return '';
@@ -262,22 +273,18 @@ function viewForm() {
   return `<form class="card sheet-form" id="qform">
     <h3>${f.eid ? 'Sidequest bearbeiten' : 'Neuer Sidequest'}</h3>
     <label for="f_title">Was macht ihr?</label><input id="f_title" value="${v('title')}" placeholder="z. B. Bouldern und danach Döner" maxlength="80" required>
-    <div class="f2">
-      <div><label for="f_time">Treffen um</label><input id="f_time" type="time" value="${v('time')}"></div>
-    </div>
-    <label for="f_meet">Treffpunkt</label><input id="f_meet" value="${v('meet')}" placeholder="Bahnhof, Gleis 3 oder Maps-Link" maxlength="100">
-    <details class="moref" ${f.secret || f.anon || f.cost || f.duration || f.distance || f.clothing || f.items || f.notes ? 'open' : ''}><summary>Mehr Angaben (geheim, Kosten, Kleidung, Mitbringen …)</summary>
     <label class="chk"><input type="checkbox" id="f_secret" ${f.secret ? 'checked' : ''}> Geheim halten: die anderen sehen nur Datum, Kosten, Dauer und Randinfos</label>
     <label class="chk"><input type="checkbox" id="f_anon" ${f.anon ? 'checked' : ''}> Ohne meinen Namen eintragen</label>
     <div class="f2">
       <div><label for="f_cost">Kosten</label><input id="f_cost" value="${v('cost')}" placeholder="ca. 25 €" maxlength="30"></div>
       <div><label for="f_duration">Dauer</label><input id="f_duration" value="${v('duration')}" placeholder="3 Std." maxlength="30"></div>
       <div><label for="f_distance">Entfernung</label><input id="f_distance" value="${v('distance')}" placeholder="20 min / 15 km" maxlength="30"></div>
+      <div><label for="f_time">Treffen um</label><input id="f_time" type="time" value="${v('time')}"></div>
     </div>
-
+    <label for="f_meet">Treffpunkt</label><input id="f_meet" value="${v('meet')}" placeholder="Bahnhof, Gleis 3 oder Maps-Link" maxlength="100">
     <label for="f_clothing">Kleidung</label><input id="f_clothing" value="${v('clothing')}" placeholder="Sportsachen, wetterfest" maxlength="120">
     <label for="f_items">Mitbringen</label><input id="f_items" value="${v('items')}" placeholder="Handtuch, Wasser, Bargeld" maxlength="160">
-    <label for="f_notes">Notizen <span class="by">(bei geheimen Sidequests nur für dich)</span></label><textarea id="f_notes" maxlength="1000">${v('notes')}</textarea></details>
+    <label for="f_notes">Notizen <span class="by">(bei geheimen Sidequests nur für dich)</span></label><textarea id="f_notes" maxlength="1000">${v('notes')}</textarea>
     <div class="acts"><button class="pri" type="submit">Speichern</button><button type="button" id="cancelF">Abbrechen</button></div>
   </form>`;
 }
@@ -344,8 +351,10 @@ function viewDatePollForm() {
   const t = ymd(today());
   return `<form class="card sheet-form" id="pollF"><h3>Termin finden</h3>
   <label for="p_q">Was wollt ihr machen?</label><input id="p_q" maxlength="100" placeholder="z. B. Brunch" required>
-  <label for="dd_0">Mögliche Tage (mindestens 2, höchstens 5)</label>
-  ${[0, 1, 2, 3, 4].map(i => `<input id="dd_${i}" type="date" min="${t}" aria-label="Tag ${i + 1}">`).join('')}
+  <label for="p_meet">Treffpunkt <span class="by">(freiwillig)</span></label><input id="p_meet" maxlength="100" placeholder="Bahnhof, Gleis 3 oder Maps-Link">
+  <label for="p_cost">Kosten <span class="by">(freiwillig)</span></label><input id="p_cost" maxlength="30" placeholder="ca. 25 €">
+  <label>Mögliche Tage (mindestens 2, höchstens 5)</label>
+  ${[0, 1, 2, 3, 4].map(i => dpick('dd_' + i, 'Tag ' + (i + 1), t)).join('')}
   <div class="acts"><button class="pri" type="submit">Starten</button><button type="button" id="cancelP">Abbrechen</button></div></form>`;
 }
 function dpollsHtml() {
@@ -353,7 +362,7 @@ function dpollsHtml() {
   return ps.map(p => {
     const vs = Object.values(st.dvotes).filter(v => v.pid === p.pid), yes = d => vs.filter(v => v.d === d && v.s === 'ja'), no = d => vs.filter(v => v.d === d && v.s === 'nein');
     const top = Math.max(0, ...p.dates.map(d => yes(d).length));
-    return `<div class="card poll"><h4>${esc(p.q)}</h4><div class="by">Terminfindung von ${esc(nick(p.owner))}. Tippe bei jedem Tag, ob es passt.</div>
+    return `<div class="card poll"><h4>${esc(p.q)}</h4><div class="by">Terminfindung von ${esc(nick(p.owner))}. Tippe bei jedem Tag, ob es passt.</div>${p.meet || p.cost ? `<p class="more">${p.meet ? '<b>Treffpunkt:</b> ' + esc(p.meet) : ''}${p.meet && p.cost ? ' · ' : ''}${p.cost ? '<b>Kosten:</b> ' + esc(p.cost) : ''}</p>` : ''}
     ${p.dates.map(d => { const y = yes(d), n = no(d), mine = st.dvotes[p.pid + '|' + d + '|' + S.me]?.s; return `<div class="opt dp${top && y.length === top ? ' lead' : ''}"><span class="ot">${esc(wdName(d))}, ${esc(dayLabel(d))}</span><span class="oc">${y.length} ja</span>${y.length ? `<span class="ov">${y.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}${n.length ? `<span class="ov">Nein: ${n.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}${awayOn(d).length ? `<span class="ov">Abwesend: ${awayOn(d).join(', ')}</span>` : ''}
       <span class="acts"><button class="sm" data-dvote="ja" data-dp="${p.pid}" data-dd="${d}" aria-pressed="${mine === 'ja'}">Passt</button><button class="sm" data-dvote="nein" data-dp="${p.pid}" data-dd="${d}" aria-pressed="${mine === 'nein'}">Passt nicht</button>${p.owner === S.me ? `<button class="sm ghost" data-dfix="${d}" data-dp="${p.pid}">Festlegen</button>` : ''}</span></div>`; }).join('')}
     ${p.owner === S.me ? `<div class="acts"><button class="ghost" data-ddel="${p.pid}">Terminfindung löschen</button></div>` : ''}</div>`;
@@ -526,7 +535,7 @@ document.addEventListener('click', async ev => {
   if (b.id === 'cancelP') { S.pollForm = false; render(); return; }
   if (d.dvote) { const k = d.dp + '|' + d.dd + '|' + S.me, cur = S.st.dvotes[k]?.s; await op({ t: 'dvote', pid: d.dp, d: d.dd, s: cur === d.dvote ? '' : d.dvote }); return; }
   if (d.ddel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await op({ t: 'dpoll-del', pid: d.ddel }); toast('Gelöscht'); return; }
-  if (d.dfix) { const p = S.st.dpolls[d.dp]; if (!p) return; if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich festlegen?'; return; } S.sel = d.dfix; await op({ t: 'event', eid: newId(), date: d.dfix, secret: false, anon: false, cost: '', duration: '', distance: '', time: '', meet: '', clothing: '', items: '', title: p.q, notes: '' }); await op({ t: 'dpoll-del', pid: d.dp }); toast('Termin festgelegt'); return; }
+  if (d.dfix) { const p = S.st.dpolls[d.dp]; if (!p) return; if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich festlegen?'; return; } S.sel = d.dfix; await op({ t: 'event', eid: newId(), date: d.dfix, secret: false, anon: false, cost: p.cost || '', duration: '', distance: '', time: '', meet: p.meet || '', clothing: '', items: '', title: p.q, notes: '' }); await op({ t: 'dpoll-del', pid: d.dp }); toast('Termin festgelegt'); return; }
   if (d.vote !== undefined) { const mine = S.st.votes[d.p + '|' + S.me]?.i, i = Number(d.vote); await op({ t: 'vote', pid: d.p, i: mine === i ? -1 : i }); return; }
   if (d.pdel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich löschen?'; return; } await op({ t: 'poll-del', pid: d.pdel }); toast('Gelöscht'); return; }
   if (d.ride) { await op({ t: 'ride', eid: d.e, kind: d.ride, seats: Number(document.getElementById('seat_' + d.e)?.value) || 1 }); return; }
@@ -602,11 +611,11 @@ document.addEventListener('submit', async ev => {
   try {
     if (f.id === 'qform') return await saveForm();
     if (f.id === 'ideaF') { const v = $('#ideaIn').value.trim(); if (!v) return; $('#ideaIn').value = ''; await op({ t: 'idea', iid: newId(), text: v }); return; }
-    if (f.id === 'awayF') { const a = $('#aw_f').value, z = $('#aw_t').value; if (!a || !z || a > z) return toast('Bitte „Von“ und „Bis“ prüfen.'); await op({ t: 'away', aid: newId(), from: a, to: z, note: $('#aw_n').value.trim() }); return; }
+    if (f.id === 'awayF') { const a = $('#aw_f').value, z = $('#aw_t').value; if (!a || !z || a > z) return toast('Bitte „Von“ und „Bis“ prüfen.'); const note = $('#aw_n').value.trim(); $('#aw_f').value = ''; $('#aw_t').value = ''; $('#aw_n').value = ''; await op({ t: 'away', aid: newId(), from: a, to: z, note }); return; }
     if (f.id === 'pollF' && S.pollForm === 'date') {
       const q = $('#p_q').value.trim(), t0 = ymd(today()), dates = [...new Set([0, 1, 2, 3, 4].map(i => $('#dd_' + i).value).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= t0))];
       if (!q) return toast('Bitte eintragen, was ihr machen wollt.'); if (dates.length < 2) return toast('Bitte mindestens zwei Tage auswählen.');
-      S.pollForm = false; await op({ t: 'dpoll', pid: newId(), q, dates }); toast('Terminfindung gestartet'); return;
+      S.pollForm = false; await op({ t: 'dpoll', pid: newId(), q, dates, meet: $('#p_meet').value.trim(), cost: $('#p_cost').value.trim() }); toast('Terminfindung gestartet'); return;
     }
     if (f.id === 'pollF') {
       const q = $('#p_q').value.trim(), opts = [...new Set($('#p_opts').value.split('\n').map(x => x.trim()).filter(Boolean))].slice(0, 6);
