@@ -30,10 +30,10 @@ const NEWS = [{ v: '2026-12-21', items: [
   'Und ein paar Kleinigkeiten zum Entdecken … 🎉'] }, { v: '2026-12-18', items: [
   'Ideen-Topf: Sammelt Ideen, stimmt mit 👍 ab und lasst euch mit „Überrasch uns“ eine vorschlagen.',
   'Abwesend: Trag ein, wann du nicht da bist. Die anderen sehen es bei der Terminfindung.'] }, { v: '2026-12-17', items: [
-  'Neue Gruppen zeigen auf der Startseite drei einfache Schritte: Freunde einladen, ersten Sidequest eintragen, Mitteilungen einschalten.'] }, { v: '2026-12-16', items: [
+  'Neue Gruppen zeigen auf der Startseite drei einfache Schritte: Freunde einladen, erste Sidequest eintragen, Mitteilungen einschalten.'] }, { v: '2026-12-16', items: [
   'Chat: Halte eine Nachricht gedrückt, dann kannst du darauf antworten. Eigene Nachrichten kannst du für alle löschen.'] }, { v: '2026-12-15', items: [
   'Im Chat erscheinen die Reaktionen (👍 ❤️ 😂) erst, wenn du eine Nachricht länger gedrückt hältst.'] }, { v: '2026-12-14', items: [
-  'Einfacher: Im Kalender gibt es nur noch einen Knopf „+ Neu“, und das Formular zeigt zuerst nur das Wichtigste. Alles andere steht unter „Mehr Angaben“.'] }, { v: '2026-12-13', items: [
+  'Einfacher: Im Kalender gibt es nur noch einen Knopf „+ Neu“, über den du alles Neue anlegst.'] }, { v: '2026-12-13', items: [
   'Termin finden: Schlag mehrere Tage vor, alle tippen „Passt“ oder „Passt nicht“, und der Ersteller legt den besten Tag fest.'] }, { v: '2026-12-12', items: [
   'Jeden Tag wählbar: Im Kalender kannst du jetzt jeden Tag antippen, nicht nur Sonntage. Sonntage bleiben rot markiert und sind der Standard.',
   'Im Kalender steht bei jedem Tag mit Termin gleich, was geplant ist.'] }, { v: '2026-12-11', items: [
@@ -42,12 +42,12 @@ const NEWS = [{ v: '2026-12-21', items: [
   'Mitfahren: eintragen, wer fährt (mit freien Plätzen) und wer eine Mitfahrt sucht.',
   'Kosten teilen: Ausgaben eintragen, die App rechnet aus, wer wem wie viel gibt.',
   '„In Kalender“: den Termin im Handy-Kalender speichern.',
-  'Sicherung: verschlüsselte Datei fürs neue Handy (Gruppe-Reiter).',
+  'Sicherung: verschlüsselte Datei fürs neue Handy (im Reiter „Gruppe“).',
   'Reaktionen im Chat: 👍 ❤️ 😂',
   'Rückblick auf der Startseite.',
   '„Verbindung prüfen“ beim Sync-Server zeigt, was klemmt.',
   'Neue Gruppen verbinden sich automatisch mit dem Sync-Server, du musst nichts eintragen.',
-  'Datenschutz-Hinweis im Gruppe-Reiter.',
+  'Datenschutz-Hinweis im Reiter „Gruppe“.',
   'Neue Gruppen auf dem Server brauchen einen Einrichtungscode vom Betreiber. Mitmachen per Einladung geht ohne.',
   'Behoben: Eingaben gehen bei Hintergrund-Updates nicht mehr verloren. Dazu sanfte Animationen.'] }];
 const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, rxOpen: null, reply: null, rand: null, sbOpen: false, sndListen: undefined, kv: {} };
@@ -164,7 +164,7 @@ function ideasHtml() {
   const list = Object.values(st.ideas).sort((a, b) => cnt(b) - cnt(a) || a.ts - b.ts);
   const r = S.rand && st.ideas[S.rand];
   return `<section class="sec"><h3>Ideen-Topf <small>${list.length}</small></h3><div class="card">
-    ${r ? `<div class="randbox"><b>Wie wäre es mit: ${esc(r.text)}?</b><div class="acts"><button class="pri sm" data-iplan="${r.iid}">Als Termin eintragen</button><button class="sm" id="randIdea">Nochmal</button></div></div>` : ''}
+    ${r ? `<div class="randbox"><b>Wie wäre es mit „${esc(r.text)}“?</b><div class="acts"><button class="pri sm" data-iplan="${r.iid}">Als Termin eintragen</button><button class="sm" id="randIdea">Nochmal</button></div></div>` : ''}
     ${list.length ? `<ul class="list">${list.map(i => `<li><span class="tx">${esc(i.text)} <span class="by">von ${esc(nick(i.a))}</span></span><span class="acts"><button class="sm" data-ivote="${i.iid}" aria-pressed="${!!st.ivotes[i.iid + '|' + S.me]}">👍 ${cnt(i)}</button><button class="ghost sm" data-iplan="${i.iid}">Planen</button>${i.a === S.me || st.owner === S.me ? `<button class="ghost sm" data-idel="${i.iid}" aria-label="Idee löschen">✕</button>` : ''}</span></li>`).join('')}</ul>` : '<p class="note">Sammelt hier Ideen, auf die ihr mal Lust habt.</p>'}
     <form id="ideaF" class="exp"><input id="ideaIn" placeholder="Neue Idee, z. B. Minigolf" maxlength="80" aria-label="Neue Idee"><button type="submit">Eintragen</button></form>
     ${list.length > 1 ? '<button class="ghost sm" id="randIdea">🎲 Überrasch uns</button>' : ''}</div></section>`;
@@ -191,7 +191,7 @@ function startGuide() {
   const ns = ymd(nextSunday(new Date()));
   const steps = [
     [Object.keys(st.members).length > 1, 'Freunde einladen', S.g.server ? '<button class="pri sm" id="shareInv">Link teilen</button>' : '<span class="by">Dafür brauchst du einen Sync-Server (Gruppe → Sync-Server).</span>'],
-    [!!Object.keys(st.events).length, 'Ersten Sidequest eintragen', `<button class="sm" data-plan="${ns}">Eintragen</button>`],
+    [!!Object.keys(st.events).length, 'Erste Sidequest eintragen', `<button class="sm" data-plan="${ns}">Eintragen</button>`],
     [!pushOk || Notification.permission === 'granted', 'Mitteilungen einschalten', '<button class="sm" id="pushBtn">Einschalten</button>']
   ];
   if (steps.every(x => x[0])) return '';
@@ -203,10 +203,10 @@ function viewStart() {
   if (S.needCode) html += `<div class="banner">Dein Sync-Server braucht einen Einrichtungscode, damit die Gruppe dort angelegt wird. Trage ihn unter Gruppe → Sync-Server ein.</div>`;
   if (next && daysUntil(next.date) <= 2 && !st.rsvp[next.eid + '|' + S.me]) html += `<div class="banner">${countdown(next.date)} ist ${wdName(next.date)}. Sag kurz Bescheid, ob du dabei bist.</div>`;
   if (next) {
-    html += `<div class="card hero-card"><div class="next">${sheet(next.date)}<div class="info"><span class="cd">${countdown(next.date)}</span><h2 class="disp">${esc(titleOf(next))}</h2>${next.secret ? '<div class="tag">Geheimer Sidequest</div>' : ''}<div class="by">${next.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(next.owner))}</div></div></div>${questBody(next, true)}</div>`;
+    html += `<div class="card hero-card"><div class="next">${sheet(next.date)}<div class="info"><span class="cd">${countdown(next.date)}</span><h2 class="disp">${esc(titleOf(next))}</h2>${next.secret ? '<div class="tag">Geheime Sidequest</div>' : ''}<div class="by">${next.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(next.owner))}</div></div></div>${questBody(next, true)}</div>`;
   } else {
     const ns = ymd(nextSunday(new Date()));
-    html += `<div class="card hero-card"><div class="next">${sheet(ns)}<div class="info"><span class="cd">${countdown(ns)}</span><h2 class="disp">Noch nichts geplant</h2><p class="by">Such dir einen Tag aus (am liebsten einen Sonntag) und trag den ersten Sidequest ein.</p><button class="pri mt" data-plan="${ns}">Sidequest planen</button></div></div></div>`;
+    html += `<div class="card hero-card"><div class="next">${sheet(ns)}<div class="info"><span class="cd">${countdown(ns)}</span><h2 class="disp">Noch nichts geplant</h2><p class="by">Such dir einen Tag aus (am liebsten einen Sonntag) und trag die erste Sidequest ein.</p><button class="pri mt" data-plan="${ns}">Sidequest planen</button></div></div></div>`;
   }
   html += startGuide() + ideasHtml() + awayHtml();
   const later = up.slice(1, 5);
@@ -217,7 +217,7 @@ function viewStart() {
   if (past.length) {
     const yes = {}; Object.values(st.rsvp).forEach(r => { if (r.s === 'ja' && past.some(e => e.eid === r.eid)) yes[r.a] = (yes[r.a] || 0) + 1; });
     const top = Object.entries(yes).sort((a, b) => b[1] - a[1])[0];
-    html += `<section class="sec"><h3>Rückblick</h3><div class="card"><p><b>${past.length}</b> ${past.length === 1 ? 'Treffen' : 'Treffen'} mit Sidequest hinter euch.</p>${top ? `<p class="by">Meiste Zusagen: ${esc(nick(top[0]))} (${top[1]}×)</p>` : ''}<ul class="list">${past.slice(-3).reverse().map(e => `<li><span class="tx"><b>${esc(titleOf(e))}</b></span><span class="when">${esc(dayLabel(e.date))}</span></li>`).join('')}</ul></div></section>`;
+    html += `<section class="sec"><h3>Rückblick</h3><div class="card"><p><b>${past.length}</b> ${past.length === 1 ? 'Sidequest liegt' : 'Sidequests liegen'} hinter euch.</p>${top ? `<p class="by">Meiste Zusagen: ${esc(nick(top[0]))} (${top[1]}×)</p>` : ''}<ul class="list">${past.slice(-3).reverse().map(e => `<li><span class="tx"><b>${esc(titleOf(e))}</b></span><span class="when">${esc(dayLabel(e.date))}</span></li>`).join('')}</ul></div></section>`;
   }
   return html;
 }
@@ -233,7 +233,7 @@ function questBody(e, compact) {
   const facts = [['Kosten', e.cost], ['Dauer', e.duration], ['Entfernung', e.distance], ['Treffen', e.time && e.time + ' Uhr']].filter(f => f[1]);
   const sec = S.secrets[e.eid];
   return `<div class="${compact ? '' : 'card q' + (e.secret ? ' secret' : '')}">
-    ${compact ? '' : `${e.secret ? '<div class="tag">Geheimer Sidequest</div>' : ''}<h4>${esc(titleOf(e))}${e.secret && sec?.title ? ' <span class="by">(nur du siehst den Namen)</span>' : ''}</h4><div class="by">${e.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(e.owner))}</div>`}
+    ${compact ? '' : `${e.secret ? '<div class="tag">Geheime Sidequest</div>' : ''}<h4>${esc(titleOf(e))}${e.secret && sec?.title ? ' <span class="by">(nur du siehst den Namen)</span>' : ''}</h4><div class="by">${e.anon ? 'Anonym eingetragen' : 'von ' + esc(nick(e.owner))}</div>`}
     ${facts.length ? `<div class="facts">${facts.map(f => `<div class="fact"><b>${f[0]}</b><span>${esc(f[1])}</span></div>`).join('')}</div>` : ''}
     ${e.meet ? `<p class="more"><b>Treffpunkt:</b> ${esc(e.meet)} <a href="${esc(mapUrl(e.meet))}" target="_blank" rel="noopener noreferrer">📍 Karte öffnen</a></p>` : ''}
     ${e.clothing ? `<p class="more"><b>Kleidung:</b> ${esc(e.clothing)}</p>` : ''}
@@ -271,9 +271,9 @@ function viewCal() {
 function viewForm() {
   const f = S.form, v = k => esc(f[k] || '');
   return `<form class="card sheet-form" id="qform">
-    <h3>${f.eid ? 'Sidequest bearbeiten' : 'Neuer Sidequest'}</h3>
+    <h3>${f.eid ? 'Sidequest bearbeiten' : 'Neue Sidequest'}</h3>
     <label for="f_title">Was macht ihr?</label><input id="f_title" value="${v('title')}" placeholder="z. B. Bouldern und danach Döner" maxlength="80" required>
-    <label class="chk"><input type="checkbox" id="f_secret" ${f.secret ? 'checked' : ''}> Geheim halten: die anderen sehen nur Datum, Kosten, Dauer und Randinfos</label>
+    <label class="chk"><input type="checkbox" id="f_secret" ${f.secret ? 'checked' : ''}> Geheim halten: Die anderen sehen nur Datum, Kosten, Dauer und Randinfos</label>
     <label class="chk"><input type="checkbox" id="f_anon" ${f.anon ? 'checked' : ''}> Ohne meinen Namen eintragen</label>
     <div class="f2">
       <div><label for="f_cost">Kosten</label><input id="f_cost" value="${v('cost')}" placeholder="ca. 25 €" maxlength="30"></div>
@@ -462,7 +462,7 @@ async function checkServer() {
   try { const j = await (await fetch(g.server + '/api/ping', { cache: 'no-store' })).json(); if (j && j.sqs === 1) L.push('✓ Server antwortet'); else { L.push('✗ Die Adresse antwortet, ist aber kein passender Server'); return show(); } }
   catch (e) { L.push('✗ Server nicht erreichbar. Internet, Adresse oder Server prüfen.'); return show(); }
   try { await SQ.api(g, '/ops?since=' + (g.lastSeq || 0)); L.push('✓ Gruppe und Schlüssel passen'); }
-  catch (e) { L.push(e.status === 404 ? '✗ Der Server kennt diese Gruppe nicht (oder der Schlüssel passt nicht). Neuer Einladungslink nötig oder Server neu verbinden.' : '✗ Gruppe nicht abrufbar (' + (e.message || 'Fehler') + ')'); }
+  catch (e) { L.push(e.status === 404 ? '✗ Der Server kennt diese Gruppe nicht (oder der Schlüssel passt nicht). Du brauchst einen neuen Einladungslink, oder der Server muss neu verbunden werden.' : '✗ Gruppe nicht abrufbar (' + (e.message || 'Fehler') + ')'); }
   L.push(S.pending.size ? '… ' + S.pending.size + ' Aktion(en) warten aufs Senden' : '✓ Nichts wartet aufs Senden');
   show();
 }
@@ -632,7 +632,7 @@ document.addEventListener('submit', async ev => {
     if (f.id === 'newG') { const name = $('#newGName').value.trim(), n = ($('#nickStart')?.value || S.st?.members[S.me]?.nick || '').trim() || 'Ich'; if (name) await createGroup(name, n); return; }
     if (f.id === 'joinPaste') { const inv = parseInvite($('#joinIn').value); if (!inv) return toast('Das ist kein gültiger Einladungslink.'); await joinGroup(inv, ($('#joinNick')?.value || S.st?.members[S.me]?.nick || '').trim()); return; }
     if (f.id === 'srvF') { const url = $('#srvIn').value, code = $('#codeIn').value.trim(); if (code) await idb.put('kv', code, 'createCode'); toast('Verbinde …'); await SQ.connectServer(S.g.gid, url); await idb.put('kv', url.trim().replace(/\/+$/, ''), 'defaultServer'); S.needCode = false; await refresh(); sync(); toast('Verbunden. Jetzt kannst du Leute einladen.'); return; }
-  } catch (e) { toast(e.message && !/^HTTP/.test(e.message) ? e.message : 'Das ging gerade nicht. Später nochmal versuchen.'); }
+  } catch (e) { toast(e.message && !/^HTTP/.test(e.message) ? e.message : 'Das ging gerade nicht. Versuch es später noch einmal.'); }
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('wn')) closeNews(); if (ev.target.id === 'msgIn' && ev.key === 'Enter' && !ev.shiftKey && window.matchMedia('(pointer:fine)').matches) { ev.preventDefault(); $('#sendF').requestSubmit(); } });
 
@@ -675,9 +675,9 @@ async function enablePush() {
       for (const g of S.groups.filter(x => x.server)) await SQ.api(g, '/push', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) });
     }
     toast('Mitteilungen sind an'); render();
-  } catch (e) { toast('Mitteilungen gingen nicht: ' + (e.message || e)); }
+  } catch (e) { toast('Mitteilungen konnten nicht eingeschaltet werden: ' + (e.message || e)); }
 }
-// Erinnerung beim Öffnen: einmal pro Sidequest, wenn er morgen oder heute ist.
+// Erinnerung beim Öffnen: einmal pro Sidequest, wenn sie morgen oder heute ist.
 async function remind() {
   const next = upcoming()[0]; if (!next || daysUntil(next.date) > 1) return;
   const key = 'reminded_' + next.eid + '_' + daysUntil(next.date); if (await idb.get('kv', key)) return;
