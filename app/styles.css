@@ -194,3 +194,4 @@ button.sm{min-height:32px;padding:4px 12px;font-size:13px}
 button.big{min-height:52px;font-size:1.1rem;flex:1}
 .m{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rx:empty{display:none}
 .quote{font-size:12px;opacity:.8;border-left:3px solid var(--sky);padding:2px 8px;margin:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m.del .t{font-style:italic;opacity:.6}.replybar{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;padding:6px 10px;background:var(--skysoft);border-radius:12px;margin-bottom:6px}.replybar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.guide li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0}.guide li.done{opacity:.55}.guide h3{margin:0 0 4px}
