@@ -180,3 +180,5 @@ button.sm{min-height:32px;padding:4px 12px;font-size:13px}
 .wnc ul{padding-left:20px;margin:8px 0 16px}.wnc li{margin:6px 0}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.wn,.wnc{animation:none}.opt progress::-webkit-progress-value{transition:none}}
+
+.mem .x{margin:0 0 0 6px;padding:2px 8px;border:0;border-radius:999px;background:transparent;color:var(--red,#e2301f);font:600 12px inherit;cursor:pointer;text-decoration:underline}
