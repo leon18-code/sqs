@@ -148,9 +148,12 @@
   // ---------- Zustand aus allen Aktionen berechnen ----------
   function fold(records) {
     const ops = records.map(r => r.op).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
-    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [], polls: {}, votes: {}, rides: {}, exps: [], react: {} };
+    const st = { name: '', members: {}, events: {}, rsvp: {}, msgs: [], news: [], polls: {}, votes: {}, rides: {}, exps: [], react: {}, owner: null, gone: {} };
     for (const o of ops) {
-      if (o.t === 'group') st.name = String(o.name || '').slice(0, 60);
+      if (st.gone[o.a]) continue; // wer entfernt wurde oder ausgetreten ist, zählt ab da nicht mehr
+      if (o.t === 'group') { if (!st.owner) st.owner = o.a; st.name = String(o.name || '').slice(0, 60); }
+      else if (o.t === 'kick') { if (o.a === st.owner && o.who && o.who !== st.owner) { const m = st.members[o.who]; st.gone[o.who] = 'kicked'; delete st.members[o.who]; st.news.push({ ts: o.ts, a: o.a, kind: 'leave', text: (m ? m.nick : 'Jemand') + ' wurde entfernt' }); } }
+      else if (o.t === 'leave') { if (o.a !== st.owner) { const m = st.members[o.a]; st.gone[o.a] = 'left'; delete st.members[o.a]; st.news.push({ ts: o.ts, a: o.a, kind: 'leave', text: (m ? m.nick : 'Jemand') + ' ist ausgetreten' }); } }
       else if (o.t === 'member') { const isNew = !st.members[o.a]; st.members[o.a] = { nick: String(o.nick || '').slice(0, 30), since: st.members[o.a]?.since || o.ts }; if (isNew) st.news.push({ ts: o.ts, a: o.a, kind: 'join', text: (o.nick || 'Jemand') + ' ist der Gruppe beigetreten' }); }
       else if (o.t === 'event') { const ex = st.events[o.eid]; st.events[o.eid] = { ...o, owner: ex ? ex.owner : o.a, created: ex ? ex.created : o.ts }; if (!ex) st.news.push({ ts: o.ts, a: o.a, kind: 'event', eid: o.eid, date: o.date, secret: o.secret, title: o.title }); }
       else if (o.t === 'event-del') { delete st.events[o.eid]; }
