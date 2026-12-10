@@ -19,10 +19,12 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-18';
+const VER = '2026-12-19';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-18', items: [
+const NEWS = [{ v: '2026-12-19', items: [
+  'Soundboard im Chat: Spiel Sounds ab, die alle mit offener App hören können.',
+  'Und ein paar Kleinigkeiten zum Entdecken … 🎉'] }, { v: '2026-12-18', items: [
   'Ideen-Topf: Sammelt Ideen, stimmt mit 👍 ab und lasst euch mit „Überrasch uns“ eine vorschlagen.',
   'Abwesend: Trag ein, wann du nicht da bist. Die anderen sehen es bei der Terminfindung.'] }, { v: '2026-12-17', items: [
   'Neue Gruppen zeigen auf der Startseite drei einfache Schritte: Freunde einladen, ersten Sidequest eintragen, Mitteilungen einschalten.'] }, { v: '2026-12-16', items: [
@@ -45,7 +47,7 @@ const NEWS = [{ v: '2026-12-18', items: [
   'Datenschutz-Hinweis im Gruppe-Reiter.',
   'Neue Gruppen auf dem Server brauchen einen Einrichtungscode vom Betreiber. Mitmachen per Einladung geht ohne.',
   'Behoben: Eingaben gehen bei Hintergrund-Updates nicht mehr verloren. Dazu sanfte Animationen.'] }];
-const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, rxOpen: null, reply: null, rand: null, kv: {} };
+const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, rxOpen: null, reply: null, rand: null, sbOpen: false, sndListen: undefined, kv: {} };
 S.month = new Date(today().getFullYear(), today().getMonth(), 1);
 
 // ---------- Laden ----------
@@ -59,10 +61,11 @@ async function load() {
     S.pending = new Set((await idb.byGroup('outbox', S.g.gid)).map(o => o.id));
     S.kv.seenChat = (await idb.get('kv', 'seenChat_' + S.g.gid)) || 0;
     S.kv.hideGuide = !!(await idb.get('kv', 'hideGuide_' + S.g.gid));
+    if (S.sndListen === undefined) S.sndListen = !!(await idb.get('kv', 'sndListen'));
     S.kv.seenNews = (await idb.get('kv', 'seenNews_' + S.g.gid)) || 0;
   }
 }
-async function refresh(soft) { await load(); render(soft); }
+async function refresh(soft) { await load(); liveCheck(); render(soft); }
 const nick = a => a === 'anon' ? 'Anonym' : (S.st?.members[a]?.nick || 'Jemand');
 const mapUrl = m => { const t = String(m).trim(); return /^https?:[/][/]/i.test(t) ? t : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t); };
 const events = () => Object.values(S.st?.events || {}).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created);
@@ -117,6 +120,42 @@ function sheet(dateStr) {
   return `<div class="sheet"><div class="rings"><i></i><i></i><i></i></div><div class="wd">${wdName(dateStr)}</div><div class="big disp">${d.getDate()}</div><div class="mo">${MON[d.getMonth()]}</div></div>`;
 }
 
+// ---------- Soundboard und Easter Eggs ----------
+function ac() { if (!S.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; S.ctx = new C(); } if (S.ctx.state === 'suspended') S.ctx.resume(); return S.ctx; }
+function tone(c, f, t, d, type, g, to) { const o = c.createOscillator(), v = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(v); v.connect(c.destination); o.start(t); o.stop(t + d + 0.05); }
+function noise(c, t, d, g, hp) { const n = Math.floor(c.sampleRate * d), b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp || 500; const v = c.createGain(); v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f); f.connect(v); v.connect(c.destination); s.start(t); }
+const SOUNDS = {
+  horn: ['📯', 'Hupe', c => { const t = c.currentTime; [440, 554, 659].forEach(f => tone(c, f, t, 0.9, 'sawtooth', 0.12, f * 0.93)); }],
+  sad: ['🎺', 'Posaune', c => { const t = c.currentTime; [[233, 0], [220, 0.4], [208, 0.8]].forEach(([f, o]) => tone(c, f, t + o, 0.38, 'sawtooth', 0.2)); tone(c, 196, t + 1.2, 1, 'sawtooth', 0.2, 150); }],
+  drum: ['🥁', 'Trommel', c => { const t = c.currentTime; for (let i = 0; i < 14; i++) noise(c, t + i * 0.07, 0.06, 0.5, 200); tone(c, 120, t + 1, 0.4, 'sine', 0.6, 50); noise(c, t + 1, 0.8, 0.4, 3000); }],
+  badum: ['😏', 'Ba-dum-tss', c => { const t = c.currentTime; tone(c, 150, t, 0.2, 'sine', 0.7, 60); tone(c, 150, t + 0.25, 0.2, 'sine', 0.7, 60); noise(c, t + 0.55, 0.9, 0.5, 5000); }],
+  boing: ['🌀', 'Boing', c => { const t = c.currentTime, o = c.createOscillator(), v = c.createGain(), l = c.createOscillator(), lg = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.15); o.frequency.exponentialRampToValueAtTime(150, t + 0.7); l.frequency.value = 22; lg.gain.value = 60; l.connect(lg); lg.connect(o.frequency); v.gain.setValueAtTime(0.5, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.75); o.connect(v); v.connect(c.destination); o.start(t); l.start(t); o.stop(t + 0.8); l.stop(t + 0.8); }],
+  laser: ['✨', 'Laser', c => { const t = c.currentTime; tone(c, 1500, t, 0.3, 'square', 0.15, 120); tone(c, 1200, t + 0.35, 0.3, 'square', 0.15, 100); }],
+  applaus: ['👏', 'Applaus', c => { const t = c.currentTime; for (let i = 0; i < 40; i++) noise(c, t + Math.random() * 1.8, 0.05 + Math.random() * 0.05, 0.35, 1500); }],
+  bell: ['🔔', 'Glocke', c => { const t = c.currentTime; tone(c, 1318, t, 1.2, 'sine', 0.3); tone(c, 1760, t, 0.9, 'sine', 0.2); tone(c, 2637, t, 0.6, 'sine', 0.1); }]
+};
+function playSnd(k) { const c = ac(); if (c && SOUNDS[k]) SOUNDS[k][2](c); }
+function fx(kind) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const cv = document.createElement('canvas'); cv.width = innerWidth; cv.height = innerHeight; cv.className = 'fxc'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  const x = cv.getContext('2d'), em = ['🎉', '🚀', '🔥', '⭐', '🎈'];
+  const ps = Array.from({ length: kind === 'confetti' ? 120 : 40 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.5, vy: 2 + Math.random() * 4, vx: Math.random() * 2 - 1, r: Math.random() * 6.28, c: 'hsl(' + Math.floor(Math.random() * 360) + ' 90% 55%)', e: em[Math.floor(Math.random() * em.length)] }));
+  const t0 = performance.now();
+  (function f(t) { x.clearRect(0, 0, cv.width, cv.height); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += 0.1; if (kind === 'confetti') { x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-4, -2, 8, 4); x.restore(); } else { x.font = '26px serif'; x.fillText(p.e, p.x, p.y); } }); if (t - t0 < 2800) requestAnimationFrame(f); else cv.remove(); })(t0);
+}
+const RAIN = /sidequest!|auf geht[’'`]?s/i;
+function liveCheck() {
+  const st = S.st; if (!st || !S.g) return;
+  if (S.liveGid !== S.g.gid) { S.liveGid = S.g.gid; S.sndSeen = new Set(st.snds.map(x => x.id)); S.msgSeen = new Set(st.msgs.map(x => x.id)); return; }
+  let n = 0;
+  for (const x of st.snds) { if (S.sndSeen.has(x.id)) continue; S.sndSeen.add(x.id); if (x.a !== S.me && S.sndListen && S.ctx && Date.now() - x.ts < 20000 && n++ < 3) playSnd(x.k); }
+  for (const m of st.msgs) { if (S.msgSeen.has(m.id)) continue; S.msgSeen.add(m.id); if (!m.del && RAIN.test(m.text) && Date.now() - m.ts < 20000) fx('rain'); }
+}
+function soundPanel() {
+  return `<div class="sboard card"><div class="sgrid">${Object.entries(SOUNDS).map(([k, v]) => `<button class="sbtn" data-snd="${k}"><span>${v[0]}</span>${v[1]}</button>`).join('')}</div>
+  <button class="${S.sndListen ? 'sky' : ''}" id="sndListenBtn" aria-pressed="${!!S.sndListen}">${S.sndListen ? 'Sounds der anderen: an' : 'Sounds der anderen hören'}</button>
+  <p class="note">Gespielte Sounds hören alle in der Gruppe, deren App gerade offen ist und die „Sounds der anderen“ eingeschaltet haben. Bitte nicht im Dauerfeuer.</p></div>`;
+}
 function ideasHtml() {
   const st = S.st, cnt = i => Object.keys(st.ivotes).filter(k => k.startsWith(i.iid + '|')).length;
   const list = Object.values(st.ideas).sort((a, b) => cnt(b) - cnt(a) || a.ts - b.ts);
@@ -246,6 +285,7 @@ function viewForm() {
 function viewChat() {
   const list = S.st.msgs;
   return `<div class="chat"><div class="msgs" id="msgs">${list.length ? list.map(m => { if (m.del) return `<div class="m del${m.a === S.me ? ' mine' : ''}"><div class="t">Nachricht gelöscht</div></div>`; const q = m.re && list.find(x => x.id === m.re); return `<div data-mid="${m.id}" class="m${m.a === S.me ? ' mine' : ''}${m.kind === 'ann' ? ' ann' : ''}${S.pending.has(m.id) ? ' pending' : ''}"><div class="who">${m.kind === 'ann' ? 'Ansage von ' : ''}${esc(nick(m.a))}</div>${m.re ? `<div class="quote">${q && !q.del ? `<b>${esc(nick(q.a))}</b> ${esc(q.text.slice(0, 80))}` : 'Nachricht gelöscht'}</div>` : ''}<div class="t">${esc(m.text)}</div><div class="tm">${fmtTime(m.ts)}</div><div class="rx">${S.rxOpen === m.id ? `<button class="rxb" data-reply="${m.id}">Antworten</button>${m.a === S.me ? `<button class="rxb" data-mdel="${m.id}">Löschen</button>` : ''}` : ''}${['👍', '❤️', '😂'].map(em => { const rx = S.st.react[m.id] || {}, c = Object.values(rx).filter(x => x === em).length; if (!c && S.rxOpen !== m.id) return ''; return `<button class="rxb${rx[S.me] === em ? ' on' : ''}" data-react="${em}" data-m="${m.id}" aria-pressed="${rx[S.me] === em}">${em}${c ? ' <span>' + c + '</span>' : ''}</button>`; }).join('')}</div></div>`; }).join('') : `<p class="empty">Noch keine Nachrichten.${S.g.server ? ' Schreib die erste!' : ' Ohne Sync-Server bleiben Nachrichten nur auf diesem Handy.'}</p>`}</div>
+  <div class="sbar"><button class="ghost sm" id="sbToggle">🔊 Soundboard</button></div>${S.sbOpen ? soundPanel() : ''}
   ${S.reply ? (() => { const q = list.find(x => x.id === S.reply); return q && !q.del ? `<div class="replybar"><span><b>Antwort an ${esc(nick(q.a))}:</b> ${esc(q.text.slice(0, 60))}</span><button type="button" class="ghost" id="noReply" aria-label="Antwort abbrechen">✕</button></div>` : ''; })() : ''}
   <form class="send" id="sendF"><textarea id="msgIn" placeholder="Nachricht …" aria-label="Nachricht" maxlength="4000"></textarea><button class="pri" type="submit">Senden</button></form>
   <label class="annt"><input type="checkbox" id="annChk"> Als Ankündigung senden (erscheint bei allen unter Neuigkeiten)</label></div>`;
@@ -527,6 +567,9 @@ document.addEventListener('click', async ev => {
   if (d.go) { await idb.put('kv', d.go, 'last'); S.tab = 'start'; await refresh(); sync(); return; }
   if (b.id === 'qrInv') { const box = document.getElementById('qrBox'); if (!box.hidden) { box.hidden = true; box.innerHTML = ''; b.textContent = 'QR-Code'; return; } try { box.innerHTML = window.qrSvg(inviteLink()) + '<p class="note">Die andere Person scannt den Code mit der Kamera. Er enthält den Gruppenschlüssel: nur auf deinem Bildschirm zeigen, nicht fotografieren lassen.</p>'; box.hidden = false; b.textContent = 'QR-Code verbergen'; } catch (e) { toast('Link zu lang für einen QR-Code'); } return; }
   if (b.id === 'shareInv') { shareOrCopy('Kommst du mit? Unsere Gruppe „' + S.st.name + '“: ' + inviteLink(), 'Einladung'); return; }
+  if (b.id === 'sbToggle') { S.sbOpen = !S.sbOpen; if (S.sbOpen) ac(); render(); return; }
+  if (b.id === 'sndListenBtn') { S.sndListen = !S.sndListen; await idb.put('kv', S.sndListen ? 1 : 0, 'sndListen'); if (S.sndListen) { ac(); playSnd('bell'); } render(); return; }
+  if (d.snd) { if (Date.now() - (S.lastSnd || 0) < 1500) return; S.lastSnd = Date.now(); playSnd(d.snd); await op({ t: 'snd', k: d.snd }); return; }
   if (b.id === 'randIdea') { const ids = Object.keys(S.st.ideas).filter(i => i !== S.rand); if (ids.length) S.rand = ids[Math.floor(Math.random() * ids.length)]; render(); return; }
   if (d.ivote) { await op({ t: 'ivote', iid: d.ivote, s: S.st.ivotes[d.ivote + '|' + S.me] ? 0 : 1 }); return; }
   if (d.idel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Löschen?'; return; } await op({ t: 'idea-del', iid: d.idel }); return; }
@@ -537,6 +580,15 @@ document.addEventListener('click', async ev => {
   if (b.id === 'leaveG') { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich alles dieser Gruppe von diesem Handy löschen?'; return; } await SQ.idb.clearGroup(S.g.gid); await idb.del('kv', 'last'); S.tab = 'start'; await refresh(); return; }
 });
 
+let logoTaps = [], kbuf = [];
+const KONAMI = 'UUDDLRLR';
+async function konamiStep(c) { kbuf.push(c); kbuf = kbuf.slice(-8); if (kbuf.join('') === KONAMI) { kbuf = []; const on = !document.body.classList.contains('neon'); document.body.classList.toggle('neon', on); await idb.put('kv', on ? 1 : 0, 'neon'); fx('confetti'); toast(on ? 'Geheimes Farbthema freigeschaltet 🎉' : 'Farbthema wieder normal'); } }
+document.addEventListener('click', ev => { if (!ev.target.closest?.('.logo')) return; const n = Date.now(); logoTaps = logoTaps.filter(t => n - t < 2000); logoTaps.push(n); if (logoTaps.length >= 5) { logoTaps = []; fx('confetti'); } });
+document.addEventListener('keydown', ev => { const m = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' }[ev.key]; if (m && !/INPUT|TEXTAREA/.test(ev.target.tagName)) konamiStep(m); });
+let tsx = 0, tsy = 0;
+document.addEventListener('touchstart', ev => { tsx = ev.changedTouches[0].clientX; tsy = ev.changedTouches[0].clientY; }, { passive: true });
+document.addEventListener('touchend', ev => { const dx = ev.changedTouches[0].clientX - tsx, dy = ev.changedTouches[0].clientY - tsy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 60) return; konamiStep(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U')); }, { passive: true });
+idb.get('kv', 'neon').then(v => document.body.classList.toggle('neon', !!v)).catch(() => {});
 let lpT = null;
 document.addEventListener('pointerdown', ev => {
   const m = ev.target.closest?.('#msgs .m'); if (!m || ev.target.closest('button')) return;
