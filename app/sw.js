@@ -2,7 +2,7 @@
 // Ein Push vom Server enthält keinen Inhalt. Das Handy holt sich die neuen, verschlüsselten Daten selbst
 // und baut die Mitteilung lokal: der Push-Dienst von Apple/Google erfährt so nie, worum es geht.
 importScripts('core.js');
-const CACHE = 'sqs-v16';
+const CACHE = 'sqs-v17';
 const SHELL = ['./', 'index.html', 'styles.css', 'core.js', 'app.js', 'qr.js', 'manifest.webmanifest', 'fonts/anton.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -21,6 +21,7 @@ function describe(op, nick) {
   if (op.t === 'msg') return { title: op.kind === 'ann' ? 'Ansage von ' + who : who, body: op.text };
   if (op.t === 'event') return { title: 'Neuer Sidequest', body: who + ' plant was für ' + ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][new Date(op.date + 'T12:00:00').getDay()] + ', ' + op.date.split('-').reverse().slice(0, 2).join('.') + '.' + (op.secret ? ' Überraschung!' : ' ' + op.title) };
   if (op.t === 'dpoll') return { title: 'Terminfindung', body: who + ' fragt: ' + op.q };
+  if (op.t === 'snd') return { title: 'Soundboard', body: who + ' hat einen Sound gespielt' };
   if (op.t === 'reveal') return { title: 'Überraschung gelüftet', body: op.title };
   if (op.t === 'member') return { title: 'Neu in der Gruppe', body: op.nick + ' ist dabei' };
   return null;
