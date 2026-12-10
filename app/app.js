@@ -33,7 +33,7 @@ async function load() {
     S.kv.seenNews = (await idb.get('kv', 'seenNews_' + S.g.gid)) || 0;
   }
 }
-async function refresh() { await load(); render(); }
+async function refresh(soft) { await load(); render(soft); }
 const nick = a => a === 'anon' ? 'Anonym' : (S.st?.members[a]?.nick || 'Jemand');
 const mapUrl = m => { const t = String(m).trim(); return /^https?:[/][/]/i.test(t) ? t : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t); };
 const events = () => Object.values(S.st?.events || {}).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created);
@@ -42,7 +42,22 @@ const isMine = e => !!S.secrets[e.eid]?.own || (e.owner === S.me && e.owner !== 
 const titleOf = e => e.secret ? (S.secrets[e.eid]?.title ? S.secrets[e.eid].title : 'Überraschung!') : e.title;
 
 // ---------- Rendern ----------
-function render() {
+// Merkt sich Eingaben, Fokus und Scrollposition, damit ein Hintergrund-Update nichts überschreibt.
+function snapUi() {
+  const m = $('#main'), box = $('#msgs'), a = document.activeElement, vals = {};
+  m.querySelectorAll('input[id],textarea[id]').forEach(el => { if (!el.readOnly) vals[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  return { vals, act: a && m.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null, y: window.scrollY, tab: S.tab, form: !!$('#qform'),
+    msgs: box ? { top: box.scrollTop, bottom: box.scrollHeight - box.scrollTop - box.clientHeight < 60 } : null };
+}
+function restoreUi(u) {
+  if (u.tab !== S.tab || u.form !== !!$('#qform')) return;
+  for (const id in u.vals) { const el = document.getElementById(id); if (!el || el.readOnly) continue; if (el.type === 'checkbox') el.checked = u.vals[id]; else if (el.value !== u.vals[id]) el.value = u.vals[id]; }
+  const box = $('#msgs'); if (box && u.msgs) box.scrollTop = u.msgs.bottom ? box.scrollHeight : u.msgs.top;
+  window.scrollTo(0, u.y);
+  if (u.act) { const el = document.getElementById(u.act.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(u.act.s, u.act.e); } catch (e) {} } }
+}
+function render(soft) {
+  const ui = soft ? snapUi() : null;
   $('#gname').textContent = S.st?.name || 'Sonntag mit deinen Leuten';
   $('#tabs').hidden = !S.g;
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === S.tab));
@@ -53,6 +68,7 @@ function render() {
   else if (S.tab === 'kal') m.innerHTML = viewCal();
   else if (S.tab === 'chat') { const draft = $('#msgIn')?.value || ''; m.innerHTML = viewChat(); $('#msgIn').value = draft; const box = $('#msgs'); box.scrollTop = box.scrollHeight; }
   else m.innerHTML = viewGroup();
+  if (soft) restoreUi(ui); else { m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); }
 }
 function badges() {
   const st = S.st; if (!st) return;
@@ -199,7 +215,7 @@ function viewWelcome() {
 }
 
 // ---------- Aktionen ----------
-async function op(o) { await addOp(S.g, o); await refresh(); sync(); }
+async function op(o) { await addOp(S.g, o); await refresh(true); sync(); }
 async function ensureMe() { let me = await idb.get('kv', 'me'); if (!me) { me = newId(); await idb.put('kv', me, 'me'); } S.me = me; }
 
 async function createGroup(name, nickName) {
@@ -249,7 +265,7 @@ async function shareOrCopy(text, title) {
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.t) { S.tab = d.t; S.form = null; render(); window.scrollTo(0, 0); if (d.t === 'chat') seen('chat'); if (d.t === 'start') seen('news'); return; }
+  if (d.t) { if (S.g && S.st && S.tab !== d.t) { if (S.tab === 'chat') seen('chat'); if (S.tab === 'start') seen('news'); } S.tab = d.t; S.form = null; render(); window.scrollTo(0, 0); if (d.t === 'chat') seen('chat'); if (d.t === 'start') seen('news'); return; }
   if (d.mon) { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + Number(d.mon), 1); render(); return; }
   if (d.day || d.plan) { S.sel = d.day || d.plan; const x = parse(S.sel); S.month = new Date(x.getFullYear(), x.getMonth(), 1); S.form = d.plan ? {} : null; S.tab = 'kal'; render(); if (d.plan) $('#f_title').focus(); return; }
   if (b.id === 'addQ') { S.form = {}; render(); $('#f_title').focus(); return; }
@@ -284,7 +300,7 @@ let syncBusy = false;
 async function sync() {
   if (!S.g?.server || syncBusy) { setNet(); return; }
   syncBusy = true;
-  try { const fresh = await syncGroup(S.g.gid); await load(); if (fresh.length || S.pending.size === 0) render(); setNet(true); if ((!streamCtl || streamCtl.gid !== S.g.gid) && !document.hidden) stream(); }
+  try { const before = S.pending.size, fresh = await syncGroup(S.g.gid); await load(); if (fresh.length || before !== S.pending.size) render(true); setNet(true); if ((!streamCtl || streamCtl.gid !== S.g.gid) && !document.hidden) stream(); }
   catch (e) { setNet(false); }
   finally { syncBusy = false; }
 }
@@ -330,8 +346,8 @@ async function remind() {
 
 window.addEventListener('online', () => { sync(); stream(); });
 window.addEventListener('offline', () => setNet(false));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh().then(() => { sync(); stream(); }); } else if (streamCtl) { streamCtl.abort(); streamCtl = null; } });
-navigator.serviceWorker?.addEventListener('message', ev => { if (ev.data === 'synced') refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(true).then(() => { sync(); stream(); }); } else if (streamCtl) { streamCtl.abort(); streamCtl = null; } });
+navigator.serviceWorker?.addEventListener('message', ev => { if (ev.data === 'synced') refresh(true); });
 setInterval(() => { if (!document.hidden) sync(); }, 60000);
 
 // ---------- Start ----------
