@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Kommst du mit – Betreiber-Ansicht</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<main>
+  <h1>Betreiber-Ansicht</h1>
+  <p class="mute">Nur Zahlen. Keine Namen, keine Nachrichten, keine IP-Adressen. Die Region ist die Zeitzone des Geräts.</p>
+  <form id="login" class="card">
+    <label for="tok">Zugangsschlüssel</label>
+    <input id="tok" type="password" autocomplete="off" required>
+    <button type="submit">Anzeigen</button>
+    <p id="err" class="err" role="alert"></p>
+  </form>
+  <section id="dash" hidden>
+    <div class="grid" id="kpis"></div>
+    <div class="card"><h2>Aktive Gruppen pro Tag (30 Tage)</h2><div id="chart"></div></div>
+    <div class="card"><h2>Wo wird die App genutzt?</h2><table><thead><tr><th>Region</th><th>Heute</th><th>7 Tage, höchster Tag</th></tr></thead><tbody id="regions"></tbody></table><p class="mute">Gezählt wird, wie viele verschiedene Gruppen aus dieser Region aktiv waren. Das ist grob und kein Nachweis über einzelne Personen.</p></div>
+    <form id="del" class="card"><h2>Gruppe löschen (bei Missbrauchsmeldung)</h2><label for="gid">Gruppenkennung</label><input id="gid" autocomplete="off" placeholder="Kennung aus dem Einladungslink, zwischen #j= und dem ersten Punkt"><button type="submit" id="delBtn" class="danger">Gruppe löschen</button><p id="delMsg" class="mute" role="status"></p><p class="mute">Der Inhalt bleibt dir verborgen, es wird nur die verschlüsselte Gruppe vom Server entfernt. Das lässt sich nicht rückgängig machen.</p></form>
+    <p class="mute" id="foot"></p>
+  </section>
+</main>
+<script src="/admin.js"></script>
+</body>
+</html>
