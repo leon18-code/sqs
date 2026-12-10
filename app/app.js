@@ -19,10 +19,12 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-17';
+const VER = '2026-12-18';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-17', items: [
+const NEWS = [{ v: '2026-12-18', items: [
+  'Ideen-Topf: Sammelt Ideen, stimmt mit 👍 ab und lasst euch mit „Überrasch uns“ eine vorschlagen.',
+  'Abwesend: Trag ein, wann du nicht da bist. Die anderen sehen es bei der Terminfindung.'] }, { v: '2026-12-17', items: [
   'Neue Gruppen zeigen auf der Startseite drei einfache Schritte: Freunde einladen, ersten Sidequest eintragen, Mitteilungen einschalten.'] }, { v: '2026-12-16', items: [
   'Chat: Halte eine Nachricht gedrückt, dann kannst du darauf antworten. Eigene Nachrichten kannst du für alle löschen.'] }, { v: '2026-12-15', items: [
   'Im Chat erscheinen die Reaktionen (👍 ❤️ 😂) erst, wenn du eine Nachricht länger gedrückt hältst.'] }, { v: '2026-12-14', items: [
@@ -43,7 +45,7 @@ const NEWS = [{ v: '2026-12-17', items: [
   'Datenschutz-Hinweis im Gruppe-Reiter.',
   'Neue Gruppen auf dem Server brauchen einen Einrichtungscode vom Betreiber. Mitmachen per Einladung geht ohne.',
   'Behoben: Eingaben gehen bei Hintergrund-Updates nicht mehr verloren. Dazu sanfte Animationen.'] }];
-const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, rxOpen: null, reply: null, kv: {} };
+const S = { needCode: false, me: null, groups: [], g: null, st: null, secrets: {}, pending: new Set(), tab: 'start', sel: ymd(nextSunday(new Date())), month: null, form: null, pollForm: false, menu: false, rxOpen: null, reply: null, rand: null, kv: {} };
 S.month = new Date(today().getFullYear(), today().getMonth(), 1);
 
 // ---------- Laden ----------
@@ -115,6 +117,24 @@ function sheet(dateStr) {
   return `<div class="sheet"><div class="rings"><i></i><i></i><i></i></div><div class="wd">${wdName(dateStr)}</div><div class="big disp">${d.getDate()}</div><div class="mo">${MON[d.getMonth()]}</div></div>`;
 }
 
+function ideasHtml() {
+  const st = S.st, cnt = i => Object.keys(st.ivotes).filter(k => k.startsWith(i.iid + '|')).length;
+  const list = Object.values(st.ideas).sort((a, b) => cnt(b) - cnt(a) || a.ts - b.ts);
+  const r = S.rand && st.ideas[S.rand];
+  return `<section class="sec"><h3>Ideen-Topf <small>${list.length}</small></h3><div class="card">
+    ${r ? `<div class="randbox"><b>Wie wäre es mit: ${esc(r.text)}?</b><div class="acts"><button class="pri sm" data-iplan="${r.iid}">Als Termin eintragen</button><button class="sm" id="randIdea">Nochmal</button></div></div>` : ''}
+    ${list.length ? `<ul class="list">${list.map(i => `<li><span class="tx">${esc(i.text)} <span class="by">von ${esc(nick(i.a))}</span></span><span class="acts"><button class="sm" data-ivote="${i.iid}" aria-pressed="${!!st.ivotes[i.iid + '|' + S.me]}">👍 ${cnt(i)}</button><button class="ghost sm" data-iplan="${i.iid}">Planen</button>${i.a === S.me || st.owner === S.me ? `<button class="ghost sm" data-idel="${i.iid}" aria-label="Idee löschen">✕</button>` : ''}</span></li>`).join('')}</ul>` : '<p class="note">Sammelt hier Ideen, auf die ihr mal Lust habt.</p>'}
+    <form id="ideaF" class="exp"><input id="ideaIn" placeholder="Neue Idee, z. B. Minigolf" maxlength="80" aria-label="Neue Idee"><button type="submit">Eintragen</button></form>
+    ${list.length > 1 ? '<button class="ghost sm" id="randIdea">🎲 Überrasch uns</button>' : ''}</div></section>`;
+}
+function awayHtml() {
+  const st = S.st, t = ymd(today()), list = Object.values(st.away).filter(x => x.to >= t).sort((a, b) => a.from.localeCompare(b.from));
+  const f = d => dayLabel(d);
+  return `<section class="sec"><h3>Abwesend</h3><div class="card">
+    ${list.length ? `<ul class="list">${list.map(x => `<li><span class="tx">${esc(nick(x.a))}: ${esc(f(x.from))} bis ${esc(f(x.to))}${x.note ? ' · ' + esc(x.note) : ''}</span>${x.a === S.me ? `<button class="ghost sm" data-adel="${x.aid}" aria-label="Eintrag löschen">✕</button>` : ''}</li>`).join('')}</ul>` : '<p class="note">Niemand hat sich abgemeldet. Bist du im Urlaub? Trag es ein, dann sehen es die anderen bei der Terminfindung.</p>'}
+    <form id="awayF"><div class="f2"><div><label for="aw_f">Von</label><input id="aw_f" type="date" min="${t}" required></div><div><label for="aw_t">Bis</label><input id="aw_t" type="date" min="${t}" required></div></div><input id="aw_n" maxlength="60" placeholder="Grund (freiwillig)" aria-label="Grund"><div class="acts"><button type="submit">Abwesenheit eintragen</button></div></form></div></section>`;
+}
+function awayOn(d) { return Object.values(S.st.away).filter(x => x.from <= d && d <= x.to).map(x => esc(nick(x.a))); }
 function startGuide() {
   if (S.kv.hideGuide) return '';
   const st = S.st, pushOk = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
@@ -138,7 +158,7 @@ function viewStart() {
     const ns = ymd(nextSunday(new Date()));
     html += `<div class="card hero-card"><div class="next">${sheet(ns)}<div class="info"><span class="cd">${countdown(ns)}</span><h2 class="disp">Noch nichts geplant</h2><p class="by">Such dir einen Tag aus (am liebsten einen Sonntag) und trag den ersten Sidequest ein.</p><button class="pri mt" data-plan="${ns}">Sidequest planen</button></div></div></div>`;
   }
-  html += startGuide();
+  html += startGuide() + ideasHtml() + awayHtml();
   const later = up.slice(1, 5);
   if (later.length) html += `<section class="sec"><h3>Danach <small>${up.length - 1} geplant</small></h3>${later.map(e => `<button class="card row-btn" data-day="${e.date}"><span class="d">${parse(e.date).getDate()}<small>${MS[parse(e.date).getMonth()]}</small></span><span><b>${esc(titleOf(e))}</b><br><span class="by">${esc([e.cost, e.duration].filter(Boolean).join(' · ') || 'Details im Kalender')}</span></span></button>`).join('')}</section>`;
   const news = st.news.slice().sort((a, b) => b.ts - a.ts).slice(0, 5);
@@ -294,7 +314,7 @@ function dpollsHtml() {
     const vs = Object.values(st.dvotes).filter(v => v.pid === p.pid), yes = d => vs.filter(v => v.d === d && v.s === 'ja'), no = d => vs.filter(v => v.d === d && v.s === 'nein');
     const top = Math.max(0, ...p.dates.map(d => yes(d).length));
     return `<div class="card poll"><h4>${esc(p.q)}</h4><div class="by">Terminfindung von ${esc(nick(p.owner))}. Tippe bei jedem Tag, ob es passt.</div>
-    ${p.dates.map(d => { const y = yes(d), n = no(d), mine = st.dvotes[p.pid + '|' + d + '|' + S.me]?.s; return `<div class="opt dp${top && y.length === top ? ' lead' : ''}"><span class="ot">${esc(wdName(d))}, ${esc(dayLabel(d))}</span><span class="oc">${y.length} ja</span>${y.length ? `<span class="ov">${y.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}${n.length ? `<span class="ov">Nein: ${n.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}
+    ${p.dates.map(d => { const y = yes(d), n = no(d), mine = st.dvotes[p.pid + '|' + d + '|' + S.me]?.s; return `<div class="opt dp${top && y.length === top ? ' lead' : ''}"><span class="ot">${esc(wdName(d))}, ${esc(dayLabel(d))}</span><span class="oc">${y.length} ja</span>${y.length ? `<span class="ov">${y.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}${n.length ? `<span class="ov">Nein: ${n.map(v => esc(nick(v.a))).join(', ')}</span>` : ''}${awayOn(d).length ? `<span class="ov">Abwesend: ${awayOn(d).join(', ')}</span>` : ''}
       <span class="acts"><button class="sm" data-dvote="ja" data-dp="${p.pid}" data-dd="${d}" aria-pressed="${mine === 'ja'}">Passt</button><button class="sm" data-dvote="nein" data-dp="${p.pid}" data-dd="${d}" aria-pressed="${mine === 'nein'}">Passt nicht</button>${p.owner === S.me ? `<button class="sm ghost" data-dfix="${d}" data-dp="${p.pid}">Festlegen</button>` : ''}</span></div>`; }).join('')}
     ${p.owner === S.me ? `<div class="acts"><button class="ghost" data-ddel="${p.pid}">Terminfindung löschen</button></div>` : ''}</div>`;
   }).join('');
@@ -507,6 +527,11 @@ document.addEventListener('click', async ev => {
   if (d.go) { await idb.put('kv', d.go, 'last'); S.tab = 'start'; await refresh(); sync(); return; }
   if (b.id === 'qrInv') { const box = document.getElementById('qrBox'); if (!box.hidden) { box.hidden = true; box.innerHTML = ''; b.textContent = 'QR-Code'; return; } try { box.innerHTML = window.qrSvg(inviteLink()) + '<p class="note">Die andere Person scannt den Code mit der Kamera. Er enthält den Gruppenschlüssel: nur auf deinem Bildschirm zeigen, nicht fotografieren lassen.</p>'; box.hidden = false; b.textContent = 'QR-Code verbergen'; } catch (e) { toast('Link zu lang für einen QR-Code'); } return; }
   if (b.id === 'shareInv') { shareOrCopy('Kommst du mit? Unsere Gruppe „' + S.st.name + '“: ' + inviteLink(), 'Einladung'); return; }
+  if (b.id === 'randIdea') { const ids = Object.keys(S.st.ideas).filter(i => i !== S.rand); if (ids.length) S.rand = ids[Math.floor(Math.random() * ids.length)]; render(); return; }
+  if (d.ivote) { await op({ t: 'ivote', iid: d.ivote, s: S.st.ivotes[d.ivote + '|' + S.me] ? 0 : 1 }); return; }
+  if (d.idel) { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Löschen?'; return; } await op({ t: 'idea-del', iid: d.idel }); return; }
+  if (d.iplan) { const i = S.st.ideas[d.iplan]; if (!i) return; S.rand = null; S.sel = ymd(nextSunday(new Date())); const x = parse(S.sel); S.month = new Date(x.getFullYear(), x.getMonth(), 1); S.pollForm = false; S.menu = false; S.form = { title: i.text }; S.tab = 'kal'; render(); $('#f_title')?.focus(); return; }
+  if (d.adel) { await op({ t: 'away-del', aid: d.adel }); return; }
   if (b.id === 'hideGuide') { S.kv.hideGuide = true; await idb.put('kv', 1, 'hideGuide_' + S.g.gid); render(); return; }
   if (b.id === 'pushBtn') { enablePush(); return; }
   if (b.id === 'leaveG') { if (d.sure !== '1') { d.sure = '1'; b.textContent = 'Wirklich alles dieser Gruppe von diesem Handy löschen?'; return; } await SQ.idb.clearGroup(S.g.gid); await idb.del('kv', 'last'); S.tab = 'start'; await refresh(); return; }
@@ -524,6 +549,8 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target;
   try {
     if (f.id === 'qform') return await saveForm();
+    if (f.id === 'ideaF') { const v = $('#ideaIn').value.trim(); if (!v) return; $('#ideaIn').value = ''; await op({ t: 'idea', iid: newId(), text: v }); return; }
+    if (f.id === 'awayF') { const a = $('#aw_f').value, z = $('#aw_t').value; if (!a || !z || a > z) return toast('Bitte „Von“ und „Bis“ prüfen.'); await op({ t: 'away', aid: newId(), from: a, to: z, note: $('#aw_n').value.trim() }); return; }
     if (f.id === 'pollF' && S.pollForm === 'date') {
       const q = $('#p_q').value.trim(), t0 = ymd(today()), dates = [...new Set([0, 1, 2, 3, 4].map(i => $('#dd_' + i).value).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= t0))];
       if (!q) return toast('Bitte eintragen, was ihr machen wollt.'); if (dates.length < 2) return toast('Bitte mindestens zwei Tage auswählen.');
