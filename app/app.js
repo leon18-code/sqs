@@ -336,7 +336,15 @@ setInterval(() => { if (!document.hidden) sync(); }, 60000);
 
 // ---------- Start ----------
 (async () => {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    const hadCtl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtl || document.getElementById('upd')) return;
+      const u = document.createElement('button'); u.id = 'upd'; u.className = 'upd'; u.textContent = 'Neue Version bereit – tippen zum Neuladen';
+      u.addEventListener('click', () => location.reload()); document.body.appendChild(u);
+    });
+    navigator.serviceWorker.register('sw.js').then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+  }
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   await ensureMe();
   // Ist die App selbst auf einem Sync-Server installiert? Dann ist das der Standard-Server.
