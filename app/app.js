@@ -19,10 +19,11 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-22';
+const VER = '2026-12-23';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-22', items: [
+const NEWS = [{ v: '2026-12-23', items: [
+  'Im Kalender siehst du jetzt, wer abwesend ist: kleine farbige Punkte unter dem Tag, eine Farbe pro Person, dazu eine Übersicht unter dem Kalender.'] }, { v: '2026-12-22', items: [
   'Kalender: Wische nach links oder rechts, um den Monat zu wechseln. Außerdem sind die Häkchen im Formular wieder gut sichtbar.'] }, { v: '2026-12-21', items: [
   'Das Sidequest-Formular zeigt wieder alle Felder auf einen Blick: Kosten, Dauer, Entfernung, Treffzeit und Treffpunkt.',
   'Bei „Termin finden“ kannst du jetzt auch Treffpunkt und Kosten angeben.'] }, { v: '2026-12-20', items: [
@@ -185,6 +186,8 @@ function syncDp() {
 }
 document.addEventListener('input', ev => { if (ev.target.type === 'date') syncDp(); });
 document.addEventListener('change', ev => { if (ev.target.type === 'date') syncDp(); });
+const AWC = a => 'm' + ([...String(a)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 6);
+function awayIds(d) { return [...new Set(Object.values(S.st.away).filter(x => x.from <= d && d <= x.to).map(x => x.a))]; }
 function awayOn(d) { return Object.values(S.st.away).filter(x => x.from <= d && d <= x.to).map(x => esc(nick(x.a))); }
 function startGuide() {
   if (S.kv.hideGuide) return '';
@@ -257,12 +260,18 @@ function viewCal() {
   for (let i = 0; i < lead; i++) cells += '<div></div>';
   for (let d = 1; d <= n; d++) {
     const dt = new Date(y, mo, d), k = ymd(dt), su = dt.getDay() === 0;
-    const cls = ['dd', su && 'su', k === S.sel && 'sel', k === t && 'today', k < t && 'past', evBy[k] && 'ev'].filter(Boolean).join(' ');
-    cells += `<button class="${cls}" data-day="${k}" aria-label="${WDN[dt.getDay()]}, ${d}. ${MON[mo]}${evDates.has(k) ? ', etwas geplant' : ''}">${d}${evBy[k] ? `<span class="et">${esc(titleOf(evBy[k][0]))}${evBy[k].length > 1 ? ' +' + (evBy[k].length - 1) : ''}</span>` : ''}</button>`;
+    const ab = awayIds(k);
+    const cls = ['dd', su && 'su', k === S.sel && 'sel', k === t && 'today', k < t && 'past', evBy[k] && 'ev', ab.length && 'hasab'].filter(Boolean).join(' ');
+    cells += `<button class="${cls}" data-day="${k}" aria-label="${WDN[dt.getDay()]}, ${d}. ${MON[mo]}${evDates.has(k) ? ', etwas geplant' : ''}${ab.length ? ', abwesend: ' + ab.map(a => nick(a)).join(', ') : ''}">${d}${ab.length ? `<span class="ab">${ab.slice(0, 4).map(a => `<i class="${AWC(a)}"></i>`).join('')}</span>` : ''}${evBy[k] ? `<span class="et">${esc(titleOf(evBy[k][0]))}${evBy[k].length > 1 ? ' +' + (evBy[k].length - 1) : ''}</span>` : ''}</button>`;
   }
+  const mFrom = ymd(first), mTo = ymd(new Date(y, mo, n));
+  const awM = [...new Set(Object.values(S.st.away).filter(x => x.from <= mTo && x.to >= mFrom).map(x => x.a))];
+  const awLegend = awM.length ? `<div class="awleg"><span>Abwesend:</span>${awM.map(a => `<span class="awc"><i class="${AWC(a)}"></i>${esc(nick(a))}</span>`).join('')}</div>` : '';
+  const selAb = awayIds(S.sel);
   const evs = events().filter(e => e.date === S.sel);
-  return `<div class="card cal"><div class="hd"><button class="ghost" data-mon="-1" aria-label="Voriger Monat">‹</button><h3 class="disp">${MON[mo]} ${y}</h3><button class="ghost" data-mon="1" aria-label="Nächster Monat">›</button></div><div class="days">${cells}</div></div>
+  return `<div class="card cal"><div class="hd"><button class="ghost" data-mon="-1" aria-label="Voriger Monat">‹</button><h3 class="disp">${MON[mo]} ${y}</h3><button class="ghost" data-mon="1" aria-label="Nächster Monat">›</button></div><div class="days">${cells}</div>${awLegend}</div>
     <h3 class="disp dayh">${wdName(S.sel)}, ${dayLabel(S.sel)}</h3>
+    ${selAb.length ? `<p class="awline">Abwesend: ${selAb.map(a => `<span class="awc"><i class="${AWC(a)}"></i>${esc(nick(a))}</span>`).join(' ')}</p>` : ''}
     ${S.form ? viewForm() : S.pollForm ? viewPollForm() : (S.sel >= t ? `<div class="acts mt">${S.menu ? `<button class="pri" id="addQ">Sidequest eintragen</button><button id="addDPoll">Termin finden</button><button id="addPoll">Abstimmung</button><button class="ghost" id="addNew">Schließen</button>` : `<button class="pri big" id="addNew">+ Neu</button>`}</div>` : '')}
     ${dpollsHtml()}${pollsHtml()}
     ${evs.map(e => questBody(e, false)).join('')}
