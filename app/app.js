@@ -19,10 +19,11 @@ function daysUntil(s) { return Math.round((parse(s) - today()) / 864e5); }
 function countdown(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? 'Vorbei' : 'In ' + n + ' Tagen'; }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
 
-const VER = '2026-12-21';
+const VER = '2026-12-22';
 // Server des Betreibers: neue Gruppen verbinden sich damit automatisch. Wer will, kann in der Gruppe einen anderen Server eintragen.
 const DEFAULT_SERVER = 'https://sqs-675yfjs.duckdns.org';
-const NEWS = [{ v: '2026-12-21', items: [
+const NEWS = [{ v: '2026-12-22', items: [
+  'Kalender: Wische nach links oder rechts, um den Monat zu wechseln. Außerdem sind die Häkchen im Formular wieder gut sichtbar.'] }, { v: '2026-12-21', items: [
   'Das Sidequest-Formular zeigt wieder alle Felder auf einen Blick: Kosten, Dauer, Entfernung, Treffzeit und Treffpunkt.',
   'Bei „Termin finden“ kannst du jetzt auch Treffpunkt und Kosten angeben.'] }, { v: '2026-12-20', items: [
   'Abwesend und Terminfindung: Die Datumsfelder zeigen jetzt das gewählte Datum gut lesbar an, und bei Abwesenheiten steht „von … bis …“ mit der Anzahl der Tage.'] }, { v: '2026-12-19', items: [
@@ -596,7 +597,8 @@ document.addEventListener('click', ev => { if (!ev.target.closest?.('.logo')) re
 document.addEventListener('keydown', ev => { const m = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' }[ev.key]; if (m && !/INPUT|TEXTAREA/.test(ev.target.tagName)) konamiStep(m); });
 let tsx = 0, tsy = 0;
 document.addEventListener('touchstart', ev => { tsx = ev.changedTouches[0].clientX; tsy = ev.changedTouches[0].clientY; }, { passive: true });
-document.addEventListener('touchend', ev => { const dx = ev.changedTouches[0].clientX - tsx, dy = ev.changedTouches[0].clientY - tsy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 60) return; konamiStep(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U')); }, { passive: true });
+document.addEventListener('touchend', ev => { const dx = ev.changedTouches[0].clientX - tsx, dy = ev.changedTouches[0].clientY - tsy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 60) return;
+  if (ev.target.closest && ev.target.closest('.cal') && Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + (dx < 0 ? 1 : -1), 1); render(); return; } konamiStep(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U')); }, { passive: true });
 idb.get('kv', 'neon').then(v => document.body.classList.toggle('neon', !!v)).catch(() => {});
 let lpT = null;
 document.addEventListener('pointerdown', ev => {
